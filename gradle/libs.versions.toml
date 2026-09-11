@@ -1,12 +1,12 @@
 [versions]
-jackson = "2.22.0"
+jackson = "2.22.1"
 jacksonAnnotation = "2.20"
-spring = "6.2.15"
+spring = "6.2.19"
 springSecurity = "6.5.11"
 #force json-smart version since it used range version. Will be deleted in the future
 jsonSmart = "2.4.10"
-springBoot = "3.5.15"
-opensamlSecurityExt = "4.1.2"
+springBoot = "3.5.16"
+opensamlSecurityExt = "4.2.1"
 springLdapCore = "3.3.2"
 servletApi = "6.0.0"
 commonsIo = "2.16.1"
@@ -30,7 +30,7 @@ slf = "2.0.13"
 xmlUnit = "2.9.1"
 javers = "7.7.0"
 aspects = "1.9.21.1"
-a12Kernel = "30.8.3"
+a12Kernel = "30.8.6"
 cacheAPI = "1.1.1"
 ehcache = "3.10.8"
 h2 = "2.2.224"
@@ -38,7 +38,7 @@ jmockData = "4.3.0"
 postgre = "42.7.3"
 httpclient5 = "5.4.3"
 commonsLogging = "1.3.1"
-a12ServerConnector = "8.2.3"
+a12ServerConnector = "8.2.4"
 htmlUnit = "4.0.0"
 nimbus = "9.37.4"
 persistenceApi = "3.1.0"
@@ -138,7 +138,6 @@ serverConnector = { module = "com.mgmtp.a12.utils:utils-rest-server-connector", 
 serverConnectorAutoconfig = { module = "com.mgmtp.a12.utils:utils-rest-server-connector-spring-boot-autoconfigure", version.ref = "a12ServerConnector" }
 htmlUnit = { module = "org.htmlunit:htmlunit", version.ref = "htmlUnit" }
 jsonSchemaValidator = { module = 'com.networknt:json-schema-validator', version.ref = 'jsonSchemaValidator' }
-jsonSchemaValidatorRev = { module = 'com.networknt:json-schema-validator', version.ref = 'jsonSchemaValidatorRev' }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 reflections = { module = "org.reflections:reflections", version.ref = "reflections" }
 

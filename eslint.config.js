@@ -56,7 +56,7 @@ function injectRuleSchema(plugin) {
 	return { ...fixupPlugin, rules: newRules };
 }
 
-const rawLicense = await Fs.readFile(Path.join(import.meta.dirname, "licenses", "license-header.txt"), "utf-8");
+const rawLicense = await Fs.readFile(Path.join(import.meta.dirname, "license-template", "license-header.txt"), "utf-8");
 const license =
 	"/*\n" +
 	rawLicense
