@@ -1,0 +1,71 @@
+{
+  "name": "@com.mgmtp.a12.uaa/uaa-authentication-pat-ui",
+  "type": "module",
+  "description": "A12 UAA Personal Access Token self-service UI",
+  "exports": "./lib/index.js",
+  "types": "lib/index.d.ts",
+  "keywords": [
+    "UAA",
+    "Authentication",
+    "Personal Access Token",
+    "Client"
+  ],
+  "author": "mgm",
+  "license": "(EUPL-1.2 OR LicenseRef-commercial)",
+  "browserslist": [
+    "last 1 chrome version",
+    "last 1 edge version",
+    "last 1 safari version",
+    "last 1 firefox version",
+    "firefox esr",
+    "node 22"
+  ],
+  "scripts": {
+    "compile": "tsc -b",
+    "clean": "rimraf lib target build",
+    "start": "tsc -b --watch",
+    "assemble": "npm run typedoc",
+    "typedoc": "typedoc",
+    "test": "vitest run",
+    "test:api": "api-extractor run",
+    "update:api": "api-extractor run --local"
+  },
+  "peerDependencies": {
+    "@com.mgmtp.a12.utils/utils-connector": "^9.0.0",
+    "@com.mgmtp.a12.utils/utils-localization": "^8.0.0",
+    "@com.mgmtp.a12.utils/utils-localization-react": "^8.0.0",
+    "@com.mgmtp.a12.utils/utils-logging": "^7.0.0",
+    "@com.mgmtp.a12.widgets/widgets-core": "^39.0.0",
+    "react": "^19.2.6",
+    "styled-components": "^6.1.15"
+  },
+  "devDependencies": {
+    "@com.mgmtp.a12.utils/utils-connector": "^9.0.1",
+    "@com.mgmtp.a12.utils/utils-localization": "^8.0.1",
+    "@com.mgmtp.a12.utils/utils-localization-react": "^8.0.1",
+    "@com.mgmtp.a12.utils/utils-logging": "^7.0.1",
+    "@com.mgmtp.a12.widgets/widgets-core": "^39.0.1",
+    "@microsoft/api-extractor": "^7.55.2",
+    "@testing-library/react": "^16.1.0",
+    "@types/react": "^19.0.0",
+    "jsdom": "^24.0.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "rimraf": "^6.0.1",
+    "styled-components": "^6.1.15",
+    "typedoc": "^0.28.18",
+    "typescript": "^6.0.2",
+    "vitest": "^3.2.4"
+  },
+  "files": [
+    "resources",
+    "lib",
+    "src",
+    "cyclonedx.json",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES",
+    "licenses"
+  ],
+  "version": "10.1.0-SNAPSHOT"
+}

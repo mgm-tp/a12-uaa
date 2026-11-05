@@ -49,4 +49,7 @@ public final class CacheStorageType {
 	public static final String EXCHANGE_TOKEN_HINT = "tokenHintCache";
 
 	public static final String YAML_ROLE_MAPPING = "roleMapping";
+
+	// PAT caches
+	public static final String PAT_TOKEN = "patTokenCache";
 }

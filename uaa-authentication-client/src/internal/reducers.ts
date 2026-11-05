@@ -33,7 +33,6 @@ import { AnyAction } from "redux";
 
 import {
 	isUaaModifiedOidcUser,
-	UaaClient,
 	UaaOidcModifiedUser,
 	UaaOidcUser
 } from "../index.js";
@@ -116,13 +115,17 @@ export function AuthenticationReducer(
 		case UaaActions.oidc_user_signed_out.type:
 		case UaaActions.oidc_user_expired.type:
 		case UaaActions.oidc_silentRenewError.type:
+			if (slice.state !== AuthenticationState.NOT_AUTHENTICATED) {
+				return {
+					state: AuthenticationState.NOT_AUTHENTICATED
+				};
+			}
+			return newSlice;
 		case UaaActions.loggedOut.type:
 			if (
 				slice.state !== AuthenticationState.NOT_AUTHENTICATED &&
-				!(
-					AuthenticationType.SAML === slice.authenticationType &&
-					UaaClient.getSamlConfiguration().logoutIDP
-				)
+				!(action.payload as UaaActions.UserLoggedOutPayload | undefined)
+					?.pendingRedirect
 			) {
 				return {
 					state: AuthenticationState.NOT_AUTHENTICATED

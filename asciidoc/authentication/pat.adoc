@@ -1,0 +1,647 @@
+////
+SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+Copyright (c) 2012-2026 mgm technology partners GmbH
+Dual License
+This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
+1. Open-Source License – EUPL v1.2
+You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
+2. Commercial License
+Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+
+Please contact a12-license@mgm-tp.com for more information.
+
+You must select and comply with exactly one of the above license options.
+
+Warranty Disclaimer (applies to either option)
+THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
+////
+[[PatAuthentication]]
+=== Personal Access Token
+
+A Personal Access Token (PAT) is a long-lived, opaque credential a user creates for themselves and hands to a
+non-interactive client - a CI job, a script, a CLI, an MCP server. The client authenticates as that user without a login
+and without holding their password, and the user can revoke the token at any time.
+
+Characteristics:
+
+* *Bound to a user.* A token authenticates as its owner and carries the owner's *current* roles - it stores none of its
+own. A role taken away in the user store applies to every existing token of that user.
+* *Opaque.* The token is a random string; every request resolves it through the token storage, so revocation is
+immediate.
+* *Stored hashed.* Only a BCrypt hash of the secret is persisted. The full token string is returned exactly once, on
+creation, and cannot be recovered afterwards.
+* *Not self-issuing.* A PAT cannot create, list or revoke tokens (see <<pat-management>>), so a leaked token can neither
+mint successors nor hide its traces.
+
+[NOTE]
+====
+PAT never authenticates the creation of a token, so `PERSONAL_ACCESS_TOKEN` is always combined with an interactive type
+(`LOCAL`, `SAML`, `OAUTH2`, ...) that authenticates the user in the browser:
+
+[source,properties]
+-----
+mgmtp.a12.uaa.authentication.types=LOCAL,PERSONAL_ACCESS_TOKEN
+-----
+====
+
+[[pat-artifacts]]
+==== Artifacts
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Artifact |Needed for
+|`com.mgmtp.a12.uaa:uaa-authentication-spring-boot-autoconfigure` |<<pat-verification,Token verification>>. Contains the authentication side of PAT.
+|`com.mgmtp.a12.uaa:uaa-authentication-principal-extension-spring-boot-autoconfigure` |The default principal of a PAT authentication. Without it the application declares its own `PatConverter`.
+|`com.mgmtp.a12.uaa:uaa-authentication-pat-management` |<<pat-management,Token management>>: the service, the creation policies and the REST endpoints.
+|`com.mgmtp.a12.uaa:uaa-authentication-pat-keycloak` |Optional. Resolves roles and attributes of a token owner from a <<pat-keycloak,Keycloak realm>> instead of the application's own user store.
+|`@com.mgmtp.a12.uaa/uaa-authentication-pat-ui` |Optional. The <<pat-ui,self-service UI>> (React) for creating and revoking tokens.
+|================================================================================
+
+Gradle:
+
+[source,css,options="nowrap"]
+----
+dependencies {
+    implementation "com.mgmtp.a12.uaa:uaa-authentication-spring-boot-autoconfigure:{version}"
+    implementation "com.mgmtp.a12.uaa:uaa-authentication-principal-extension-spring-boot-autoconfigure:{version}"
+    implementation "com.mgmtp.a12.uaa:uaa-authentication-pat-management:{version}"
+}
+----
+
+[[pat-token-format]]
+==== Token format
+
+[source,text]
+-----
+<prefix>_<tokenId>_<secret>
+
+uaapat_3fJ9xQ2mNbV7cRt1LpZs8H_7yQ2mNbV7cRt1LpZs8HxK4dG6wE9jU3aB5nM1oI0
+-----
+
+The prefix is `mgmtp.a12.uaa.authentication.pat.token-prefix` (default `uaapat`) and makes a leaked token recognizable in
+logs and to secret-scanning tools. `tokenId` identifies the stored record, `secret` is CSPRNG output and exists only in
+the hash afterwards.
+
+[WARNING]
+====
+Changing `token-prefix` invalidates every token issued under the previous prefix - the users have to create new ones.
+====
+
+[[pat-verification]]
+==== Token verification
+
+[[pat-presenting]]
+===== Presenting a token
+
+A client sends the token in the `Authorization` header with the `PAT` scheme:
+
+[source,text]
+-----
+Authorization: PAT uaapat_3fJ9xQ2mNbV7cRt1LpZs8H_7yQ2mNbV7cRt1LpZs8HxK4dG6wE9jU3aB5nM1oI0
+-----
+
+PAT authentication only engages on the paths listed in
+`mgmtp.a12.uaa.authentication.pat.white-list-access-url-patterns`. The list is *empty by default*, so a project has to
+name the endpoints its automation needs:
+
+[source,properties]
+-----
+mgmtp.a12.uaa.authentication.pat.white-list-access-url-patterns=/endpoint1,/endpoint2
+-----
+
+A request to any other path passes on unauthenticated, even with a valid token. A request whose token fails
+verification is answered with `mgmtp.a12.uaa.authentication.unauthorized-code` (`401` by default).
+
+[WARNING]
+====
+Keep the whitelist as narrow as the automation requires, and should never add the token management endpoints
+(`<context-path>/pat/**`) to it.
+====
+
+[[pat-verification-sequence]]
+===== Verification sequence
+
+image:assets/images/pat_sequence.png[pat,title="Personal access token verification flow"]
+
+. *Format* - the token carries the configured prefix and splits into a token id and a secret.
+. *Record* - the token id resolves to a record in the <<pat-storage,token storage>>.
+. *Secret* - the presented secret matches the stored BCrypt hash.
+. *State* - the record is neither revoked nor expired.
+. *Principal* - `PatConverter` builds the principal, which must be enabled and not locked.
+. *Additional checks* - every `PatVerificationCheck` bean accepts the request.
+. *Success* - `lastUsedAt` is stamped on the record and a `PatAuthentication` is placed in the security context.
+
+Any failed step rejects the request, the reason is not disclosed to the caller.
+
+[[pat-principal]]
+===== Principal and authorities
+
+A token record carries a username, not a profile. Who that user is and what they may do is therefore resolved on every
+request, through two interfaces:
+
+`PatConverter`:: Builds the principal from the `PatTokenRecord`. The default implementation (from
+`uaa-authentication-principal-extension`) resolves the authorities through `PatGrantedAuthorityConverter` and creates a
+UAA principal, with the token record as the payload for
+<<uaa-principal-extension,additional principal properties>>. Declare a bean of this type to replace it
+entirely.
+
+`PatGrantedAuthorityConverter`:: Supplies the authorities of the token owner. There is *no default* - without such a bean
+a token authenticates but carries no authority, so every authorization check denies. Declare one that reads the
+application's user source (or use <<pat-keycloak>>).
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+public class LocalUserPatGrantedAuthorityConverter implements PatGrantedAuthorityConverter {
+
+	@Inject
+	private LocalUserManager localUserManager;
+
+	@Override
+	public Collection<? extends GrantedAuthority> convert(PatTokenRecord record) {
+		LocalUser localUser = localUserManager.findLocalUser(record.getUsername());
+		if (localUser == null) {
+			return List.of();
+		}
+		return localUser.getAuthorities().stream()
+			.map(SimpleGrantedAuthority::new)
+			.map(GrantedAuthority.class::cast)
+			.toList();
+	}
+}
+----
+
+Additional principal properties are declared analogously to every other authentication types, and the extractor receives the
+token record as its payload:
+
+[source,properties]
+-----
+mgmtp.a12.uaa.authentication.principal.additional-properties=nationality
+-----
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+public class PatPropertyExtractor implements PropertyExtractor<PatTokenRecord> {
+
+	@Override
+	public String extractProperty(AbstractExtendedPrincipal<?> user, PatTokenRecord record, String propertyName) {
+		// look the value up for record.getUsername()
+	}
+}
+----
+
+[[pat-verification-checks]]
+===== Additional verification checks
+
+`PatVerificationCheck` adds project-specific conditions to a token that is otherwise valid - an IP allow-list, a
+maintenance window, a per-token scope kept in the application's own tables. Every bean of this type runs, in `@Order`
+sequence, and throwing rejects the authentication.
+
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+@Order(100)
+public class OfficeNetworkPatCheck implements PatVerificationCheck {
+
+	@Override
+	public void check(PatTokenRecord record, HttpServletRequest request) {
+		if (!isOfficeNetwork(request.getRemoteAddr())) {
+			throw new BadCredentialsException("Token not usable from this network");
+		}
+	}
+}
+----
+
+[NOTE]
+====
+The checks receive the current request, so they only run within a servlet request. Never make a check the only place a
+security rule lives.
+====
+
+[[pat-recognizing]]
+===== Recognizing a token-authenticated request
+
+The authentication placed in the security context is a `PatAuthentication`, which also carries the token id
+(`getTokenId()`). In authorization expressions, `isNotPatAuthenticated()` excludes token-authenticated callers from an
+operation - useful for anything that must require a real login:
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@PreAuthorize("isFullyAuthenticated() && isNotPatAuthenticated()")
+public void changeEmailAddress(String newAddress) {
+	// unreachable with a personal access token
+}
+----
+
+[[pat-storage]]
+==== Token storage
+
+Token storage is the one part of PAT an application always provides itself, and both other halves of the feature go
+through it: <<pat-management,token management>> writes the records - creating one, revoking it, renaming it - and
+<<pat-verification,token verification>> reads them on every request that presents a token. The two never talk to each
+other, so an application can serve tokens without the management artifact, and neither side interprets the storage
+beyond the contract below.
+
+===== Store
+
+`PatTokenStore` is the persistence contract. UAA ships an *in-memory implementation for development only* - token
+records must survive a restart, so a production application declares its own bean:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Method |Description
+|`void store(PatTokenRecord record)` |Persists a new record.
+|`Optional<PatTokenRecord> findById(String tokenId)` |Lookup of the verification path, called on every request that presents a token.
+|`List<PatTokenRecord> findByUsername(String username)` |All records of a user, revoked and expired included.
+|`void update(PatTokenRecord record)` |Persists a revocation, a rename or `lastUsedAt`.
+|`int deleteExpired(Instant cutoff)` |Deletes the records that died before the cutoff - `expiresAt` for an expired record, `revokedAt` for a revoked one. Called by the <<pat-cleanup,clean-up job>>; a deployment that keeps its records may implement it as a no-op and return `0`.
+|================================================================================
+
+`PatTokenRecord` carries `tokenId`, `secretHash`, `username`, `name`, `createdAt`, `expiresAt`, `revoked`, `revokedAt`
+and `lastUsedAt`, plus the derived `isExpired()` and `isActive()`. Implementations must tolerate concurrent access from
+every instance of a clustered application.
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+public class JpaPatTokenStore implements PatTokenStore {
+	// map PatTokenRecord onto an entity of the application's schema
+}
+----
+
+===== Caching
+
+`mgmtp.a12.uaa.authentication.pat.cached-token-storage=true` puts a cache in front of the store, so a token used on
+every request costs one lookup per cache entry instead of one per request. The application registers the cache named
+`patTokenCache` in its own cache manager and owns its TTL. Startup fails when the cache is enabled but no `patTokenCache` exists.
+
+[NOTE]
+====
+*Not cluster-aware.* The cache is local to the instance: a revocation evicts the entry only where it was performed, and
+every other instance keeps answering from its own copy until the entry expires - the TTL is the cross-instance revocation
+delay. Keep the caching option off where a revocation has to take effect everywhere at once, or back the cache with a
+distributed cache manager.
+====
+
+[[pat-cleanup]]
+===== Clean-up of dead records
+
+An expired or revoked record can never authenticate again. The optional clean-up job removes such records through
+`PatTokenStore.deleteExpired(Instant)`:
+
+[source,properties]
+-----
+mgmtp.a12.uaa.authentication.pat.cleanup.enabled=true           // default is false
+mgmtp.a12.uaa.authentication.pat.cleanup.cron=<cron schedule>   // default is 0 0 0 * * *
+mgmtp.a12.uaa.authentication.pat.cleanup.retention=<period>     // default is 30d, can be period+h/m/s
+-----
+
+The job is off by default, because deleting the records is a retention decision. `retention` is the grace period after a
+record died: an expired token stays in its owner's list until then, which is how the owner learns why their client
+stopped working.
+
+On every run the job computes the cutoff itself and hands it to the store:
+
+[source,text]
+-----
+cutoff = now - retention
+-----
+
+`PatTokenStore.deleteExpired(cutoff)` then deletes the records whose moment of death - `expiresAt` when expired,
+`revokedAt` when revoked - lies before that instant.
+
+[NOTE]
+====
+*Not cluster-aware.* Every instance runs its own job on the configured schedule, so in a clustered deployment the
+clean-up happens as many times as there are instances, concurrently. The store must tolerate that - deleting an already
+deleted record is the whole of the conflict, which is why `deleteExpired` reports a count instead of failing. Where that
+is unwanted, run the clean-up from a single scheduled instance of the deployment instead and leave
+`cleanup.enabled=false`.
+====
+
+[[pat-management]]
+==== Token management
+
+Token management is the self-service side: a user creates, lists and revokes *their own* tokens. It arrives with
+`uaa-authentication-pat-management` and requires no configuration beyond the
+<<pat-management-configuration,creation policy properties>>.
+
+The management service decides *what* may change and under which rules, and persists the outcome through the
+<<pat-storage,token store>> - it is the only writer of a record apart from the `lastUsedAt` stamp of the verification
+path. A store implementation therefore never carries management semantics of its own.
+
+[IMPORTANT]
+====
+Every management operation requires a fully authenticated caller that is *not* authenticated with a PAT. A token can
+therefore never create or revoke tokens.
+====
+
+[[pat-management-rest]]
+===== REST API
+
+The endpoints are served under the UAA context path (`mgmtp.a12.uaa.authentication.context-path`, `/` by default), so
+the default base path is `/pat`. Every operation applies to the tokens of the authenticated caller.
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Endpoint |Request |Response
+|`POST <context-path>/pat` |`{"name": "my CI job", "expiresInDays": 30}` - `expiresInDays` may be omitted |`201` with `{"tokenId", "token", "name", "createdAt", "expiresAt"}`. `token` is the full token string and is returned only here.
+|`GET <context-path>/pat` |- |`200` with a list of `{"tokenId", "name", "createdAt", "expiresAt", "revoked", "revokedAt", "lastUsedAt", "active"}`. Expired tokens are included, revoked ones are not.
+|`DELETE <context-path>/pat/{tokenId}` |- |`204`. Revocation is permanent.
+|================================================================================
+
+Errors carry a message written for the end user:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Status |Meaning
+|`400` |A creation policy rejected the request, body `{"message": "The requested lifetime of 365 days exceeds the maximum of 90 days."}`
+|`404` |The token is unknown *or* owned by somebody else - the two cases are indistinguishable on purpose, so token ids cannot be enumerated.
+|`401` / `403` |The caller is not authenticated, or is authenticated with a PAT.
+|================================================================================
+
+[[pat-management-policies]]
+===== Creation policies
+
+A `PatCreationPolicy` is evaluated before a token is created; the first rejection aborts the creation with its message.
+Three policies are active by default:
+
+* the token name is mandatory and must not exceed 255 characters,
+* the requested lifetime must be at least one day and must not exceed `max-lifetime`,
+* the owner must hold fewer than `max-tokens-per-user` *active* tokens - revoked and expired ones do not count.
+
+A request that states no lifetime is resolved before the policies run: it stays non-expiring when
+`allow-non-expiring=true`, otherwise it receives `default-lifetime`. The absolute expiry is always computed on the
+server.
+
+Register an additional bean to add an own constraint - the built-in ones stay active:
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+@Order(300)
+public class NamingPatCreationPolicy implements PatCreationPolicy {
+
+	@Override
+	public void evaluate(String username, PatCreationRequest request) {
+		if (!request.getName().startsWith("svc-")) {
+			throw new PatCreationPolicyException("A token name must start with 'svc-'.");
+		}
+	}
+}
+----
+
+[[pat-management-service]]
+===== Service API
+
+`PatManagementService` is the Java entry point to the same operations, for an application that adds its own endpoints or
+administrative screens:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Method |Description
+|`CreatedPat create(String username, PatCreationRequest request)` |Runs the policies, generates and stores the token, returns the full token string once. Throws `PatCreationPolicyException` on rejection.
+|`List<PatTokenView> list(String username)` |Metadata of the user's tokens; expired included, revoked excluded.
+|`void revoke(String tokenId, String username)` |Revokes permanently. Throws `PatNotFoundException` when unknown or not revocable by this user.
+|`void rename(String tokenId, String username, String newName)` |Renames a token of that user.
+|================================================================================
+
+Declaring a bean of this type suppresses the shipped implementation completely, so a replacement implements all four
+operations itself. Its collaborators are published API - the `PatTokenStore`, the `PatCreationPolicy` beans and the
+`PasswordEncoder`.
+
+[[pat-management-foreign-revocation]]
+===== Cross-user revocation
+
+By default a user only reaches their own tokens: a token of somebody else is answered as if it did not exist. A
+`PatForeignRevocationPolicy` bean grants the exception, for example to a helpdesk role:
+
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+public class HelpdeskPatForeignRevocationPolicy implements PatForeignRevocationPolicy {
+
+	@Override
+	public boolean canRevoke(String username, PatTokenRecord token) {
+		return currentUserHasRole("Helpdesk");
+	}
+}
+----
+
+The policy is consulted only for a foreign token - an owner never needs it - and only for revocation; listing and
+renaming stay restricted to the owner. Denying looks exactly like an unknown token to the caller, so token ids of other
+users cannot be probed.
+
+[[pat-keycloak]]
+==== Keycloak-backed principals
+
+`uaa-authentication-pat-keycloak` resolves the roles and attributes of a token owner from a Keycloak realm, for
+applications whose users live there rather than in a local store. It contributes the authorities of a PAT principal, the
+additional principal properties (from the Keycloak user attributes), and one check the token record cannot answer: a
+user who is *disabled or deleted* in the realm stops authenticating with the tokens they own.
+
+The module stays dormant until `mgmtp.a12.uaa.authentication.pat.keycloak.auth-server-url` is set:
+
+[source,properties]
+-----
+mgmtp.a12.uaa.authentication.pat.keycloak.auth-server-url=<keycloak url>                  // default is http://localhost:9090
+mgmtp.a12.uaa.authentication.pat.keycloak.realm=<keycloak realm>
+mgmtp.a12.uaa.authentication.pat.keycloak.username=<technical user's username>
+mgmtp.a12.uaa.authentication.pat.keycloak.password=<technical user's password>
+mgmtp.a12.uaa.authentication.pat.keycloak.user-record-cache-name=<user record cache name> // default is keycloakUserRecordCache
+-----
+
+The user data is read through Keycloak's Admin API using the built-in public `admin-cli` client, so *no client secret is
+involved*. Configure the credentials of a Keycloak technical user that should hold nothing but the read-only `view-users` and
+`view-realm` roles of the `realm-management` client.
+
+[IMPORTANT]
+====
+Register the cache named by `user-record-cache-name` in the application's cache manager. Without it every request
+queries the Admin API (a warning is logged at startup). Its TTL is the window in which a role change in Keycloak is not
+yet effective.
+====
+
+Provide your `KeycloakUserLoader` bean if you intend to change the user loading flow.
+It replaces the shipped loader, the authority mapping, the property extraction and the enabled-check keep working unchanged:
+
+Example:
+[source, java,subs="verbatim,attributes"]
+----
+@Component
+public class GatewayKeycloakUserLoader implements KeycloakUserLoader {
+
+	@Override
+	public KeycloakUserRecord load(String username) {
+		// userId, enabled, realm roles, attributes - or KeycloakUserRecord.UNKNOWN
+		return new KeycloakUserRecord(id, enabled, roles, attributes);
+	}
+}
+----
+
+An unknown user must be answered with `KeycloakUserRecord.UNKNOWN` rather than an exception; the authentication is then
+rejected. Implementations must be thread-safe.
+
+[[pat-ui]]
+==== Self-service UI
+
+`@com.mgmtp.a12.uaa/uaa-authentication-pat-ui` provides what users manage their tokens with. It requires an application
+that already uses `uaa-authentication-client` - no reducer, no saga, no provider of its own - and the
+`uaa-authentication-pat-management` artifact on the server.
+
+The package offers the same feature at two levels, and an application picks one:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Situation |Use
+|You want a working token screen now |<<pat-ui-component,`<UaaPatManagement />`>>
+|Your application has its own design system, the tokens are one card inside a bigger settings page, or you need different wording, columns or dialogs |<<pat-ui-hook,`usePatTokens`>>
+|You want the token list somewhere read-only, for example a dashboard widget |<<pat-ui-hook,`usePatTokens`>>, ignoring `create` and `revoke`
+|================================================================================
+
+Both talk to the same endpoints in the same way - `UaaPatManagement` is built on `usePatTokens` - so the choice is about
+presentation only.
+
+[[pat-ui-component]]
+===== Ready-made screen
+
+[source,tsx,subs="verbatim,attributes"]
+----
+import { UaaPatManagement } from "@com.mgmtp.a12.uaa/uaa-authentication-pat-ui";
+
+<Route path="/settings/tokens" element={<UaaPatManagement allowNonExpiring={false} defaultLifetimeDays={30} />} />
+----
+
+The screen lists the tokens, creates one in a dialog, shows the new token string exactly once with a copy button, and
+asks for confirmation before a revocation. Texts come from the bundled English and German translations and can be
+overridden through the application's own localization tree using the exported `PAT_KEYS`.
+
+*`UaaPatManagementProps`* - all optional:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Prop |Description
+|`className` |Class name of the outermost element.
+|`basePath` |Path of the management endpoints, resolved against the connector's base URL. Defaults to `pat`, without a leading slash. See the note below on `mgmtp.a12.uaa.authentication.context-path`.
+|`title` |Replaces the built-in title; `null` omits it.
+|`allowNonExpiring` |Mirror of the server's `pat.allow-non-expiring` (no endpoint exposes it). `false` (default) makes the lifetime mandatory in the dialog, so a user never receives a token whose validity they did not see.
+|`defaultLifetimeDays` |Lifetime the create dialog starts with; set it to the server's `pat.default-lifetime`.
+|`onError` |Called with the message of a failed request, in addition to the message the screen displays.
+|`onCreated` |Called once with the created token, for own handling such as a download.
+|================================================================================
+
+[IMPORTANT]
+====
+`basePath` is relative - do not start it with a slash. `pat` and `myContext/pat` are correct, `/myContext/pat` produces a
+double slash in the request URL.
+====
+
+[[pat-ui-hook]]
+===== Own screen
+
+`usePatTokens(basePath?)` is a React hook, so it is called inside a component of the application - it carries the
+requests, the loading state, the error handling and the reload after a change, and leaves the markup to the caller.
+
+Two rules an own screen has to keep:
+
+* `create` resolves with the only copy of the token string. Display it right away - the hook deliberately does not keep
+it in its state, so it cannot be read again later.
+* Revocation is permanent and breaks whatever still uses the token, so ask for a confirmation before calling `revoke`.
+
+The hook returns `PatTokensState`:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Member |Description
+|`tokens` |The caller's tokens as the server lists them; empty until the first load finished.
+|`loading` |Whether a request is in flight.
+|`error` |Message of the last failed request, cleared when the next one starts.
+|`clearError()` |Drops the current error without starting a request.
+|`reload()` |Reloads the list.
+|`create(request)` |Creates a token, reloads the list and returns the `CreatedPat` - the only carrier of the token string, which is deliberately not kept in the state.
+|`revoke(tokenId)` |Revokes a token and reloads the list.
+|================================================================================
+
+The exported types `PatTokenView`, `CreatePatRequest` and `CreatedPat` mirror the <<pat-management-rest,REST payloads>>;
+timestamps are ISO-8601 strings.
+
+[[pat-all-configuration]]
+==== All configuration
+
+[[pat-java-api]]
+===== Java API
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Type |Kind |Purpose
+|`PatTokenStore` |implement |Persistence of the token records. <<pat-storage,Required in production.>>
+|`PatGrantedAuthorityConverter` |implement |Authorities of a token owner. Required, unless <<pat-keycloak>> is used.
+|`PatConverter` |implement |Replaces the default principal construction.
+|`PatVerificationCheck` |implement |Additional condition on a valid token.
+|`PatTokenRecord` |use |The stored token, without the secret.
+|`PatAuthentication` |use |The `Authentication` of a token-authenticated request; carries the token id.
+|`PatManagementService` |use / replace |Create, list, revoke, rename.
+|`PatCreationPolicy` |implement |Additional constraint on token creation.
+|`PatForeignRevocationPolicy` |implement |Grants revocation of a token owned by another user.
+|`PatCreationRequest`, `CreatedPat`, `PatTokenView` |use |Payloads of the management operations.
+|`PatCreationPolicyException`, `PatNotFoundException` |throw / catch |Rejected creation, unknown or foreign token.
+|`KeycloakUserLoader`, `KeycloakUserRecord` |implement / use |Own source of the Keycloak user data.
+|================================================================================
+
+[[pat-configuration]]
+===== Configuration properties
+
+[[pat-management-configuration]]
+All properties are prefixed with `mgmtp.a12.uaa.authentication.pat`.
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Configuration property |Default value |Usage |Remark
+|`white-list-access-url-patterns` | empty |Paths that accept a personal access token. |No default, so the project has to name them. Keep it narrow and never include `<context-path>/pat/**`. Multiple patterns are comma separated.
+|`token-prefix` |`uaapat` |Prefix of every issued token. |Makes leaked tokens detectable by secret scanners. Changing it invalidates the existing tokens.
+|`allow-non-expiring` |`false` |Whether a creation request without a lifetime yields a token that never expires. |Enabling it is an explicit project security decision; otherwise such a request gets `default-lifetime`.
+|`max-lifetime` |`90d` |Upper bound of a requested lifetime. |Exceeding it rejects the creation with `400`.
+|`default-lifetime` |`30d` |Lifetime applied when a request omits it and `allow-non-expiring` is `false`. |Rounded up to whole days, at least one day.
+|`max-tokens-per-user` |`5` |Cap on simultaneously *active* tokens per user. |Revoked and expired records do not count, so a user can always replace a token.
+|`bcrypt-strength` |`10` |Cost factor for hashing the token secret. |Costs CPU on every verification; raise it together with `cached-token-storage`.
+|`cached-token-storage` |`false` |Puts a cache in front of the token store. |The application registers the cache `patTokenCache` and owns its TTL, which is the cross-instance revocation delay. Startup fails when the cache is missing.
+|`mark-used-throttle-interval` |`5m` |Minimum gap between two `lastUsedAt` writes for the same token. |Keeps a busy token from causing one store update per request.
+|`cleanup.enabled` |`false` |Scheduled deletion of expired and revoked records. |Off by default because retention is a deployment decision.
+|`cleanup.cron` |`0 0 0 * * *` |Schedule of the clean-up job. |Spring cron expression; only relevant with `cleanup.enabled=true`.
+|`cleanup.retention` |`30d` |Grace period between the death of a record and its deletion. |An expired token stays visible in its owner's list until then.
+|================================================================================
+
+Keycloak-backed principals - prefix `mgmtp.a12.uaa.authentication.pat.keycloak`:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Configuration property |Default value |Usage |Remark
+|`auth-server-url` |`http://localhost:9090` |Base URL of the Keycloak server. |Setting it is what activates `uaa-authentication-pat-keycloak`; without it the artifact stays dormant.
+|`realm` | |Realm holding the token owners. |
+|`username` / `password` | |Credentials of the Keycloak user reading the user data. |Needs only the read-only `view-users` and `view-realm` roles; authenticates through the public `admin-cli` client, so no client secret is involved.
+|`user-record-cache-name` |`keycloakUserRecordCache` |Name of the cache holding the user data. |Optional but strongly recommended - without a cache of that name every request queries the Admin API. TTL is owned by the application and is the delay of a role change.
+|`authority-prefix` | |Prefix prepended to every mapped realm role. |Empty by default, so role names reach the authorization definitions unchanged.
+|================================================================================
+
+[[pat-security]]
+==== Security recommendations
+
+[WARNING]
+====
+* A personal access token is a bearer credential with the full authority of its owner. Treat it like a password: never
+commit it, never log it, hand it only to the client that needs it.
+* Restrict `white-list-access-url-patterns` to the endpoints the automation actually calls, and keep the management
+endpoints out of that list.
+* Prefer expiring tokens. Enable `allow-non-expiring` only where a rotation is impossible, and keep `max-lifetime` and
+`max-tokens-per-user` tight.
+* Provide a `PatTokenStore` on storage the deployment controls, and revoke tokens when a user leaves.
+* Guard operations that must require a real login with `isNotPatAuthenticated()`.
+* Instruct users to revoke a token as soon as the client that used it is gone - `lastUsedAt` in the token list shows
+which tokens are idle.
+====

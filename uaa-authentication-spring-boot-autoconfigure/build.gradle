@@ -22,5 +22,10 @@ dependencies {
 
 	testImplementation libs.junitJupter
 	testImplementation libs.junitPlatformLauncher
+	// ApplicationContextRunner: the conditional wiring of the PAT beans is only observable in a context
+	testImplementation libs.springBootTest
+	testImplementation libs.mockitoJunit
+	// AssertableApplicationContext of the runner implements AssertJ's AssertProvider, so the API needs it on the classpath
+	testImplementation libs.assertjCore
 }
 

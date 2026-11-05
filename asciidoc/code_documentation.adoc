@@ -20,3 +20,4 @@ The API Documentation can be found here:
 
 - link:assets/{javadocPrefix}/{indexPage}[JavaDoc]
 - link:assets/{typedocPrefix}/{indexPage}[TypeDoc]
+- link:assets/{typedocPrefix}/uaa-authentication-pat-ui/{indexPage}[TypeDoc for the personal access token UI]

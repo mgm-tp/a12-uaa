@@ -35,18 +35,24 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 import javax.net.ssl.SSLContext;
 
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.hc.client5.http.config.ConnectionConfig;
+import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
-import org.apache.hc.client5.http.io.HttpClientConnectionManager;
 import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.core5.ssl.SSLContextBuilder;
+import org.apache.hc.core5.util.TimeValue;
+import org.apache.hc.core5.util.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.CacheManager;
@@ -70,6 +76,7 @@ import com.mgmtp.a12.uaa.client.rest.UAARestClientAuthorizationConfig;
 import com.mgmtp.a12.uaa.client.rest.UAARestClientInterceptorFactory;
 import com.mgmtp.a12.uaa.client.rest.cache.CacheNameMapper;
 import com.mgmtp.a12.uaa.client.rest.config.properties.CertificateProperties;
+import com.mgmtp.a12.uaa.client.rest.config.properties.TimeoutProperties;
 import com.mgmtp.a12.uaa.client.rest.config.properties.UAARestClientProperties;
 import com.mgmtp.a12.uaa.client.rest.internal.UAAResponseErrorHandler;
 
@@ -81,6 +88,14 @@ import com.mgmtp.a12.uaa.client.rest.internal.UAAResponseErrorHandler;
 public class UAARestClientFactory {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(UAARestClientFactory.class);
+
+	static final Timeout DEFAULT_TIMEOUT = Timeout.ofMinutes(5);
+
+	/**
+	 * Interval in which idle connections of a self created HTTP client are evicted. It mirrors the eviction policy of the
+	 * default HTTP client of {@code utils-rest-server-connector}.
+	 */
+	private static final TimeValue IDLE_CONNECTION_EVICT_INTERVAL = TimeValue.ofMinutes(5);
 
 	RestServerConnectorFactory restServerConnectorFactory;
 
@@ -209,17 +224,28 @@ public class UAARestClientFactory {
 		return ArrayUtils.add(baseHandlers, new UAAResponseErrorHandler());
 	}
 
-	private CloseableHttpClient createHttpClientContext(UAARestClientProperties uaaRestClientProperties, CloseableHttpClient httpClient)
+	CloseableHttpClient createHttpClientContext(UAARestClientProperties uaaRestClientProperties, CloseableHttpClient httpClient)
 		throws GeneralSecurityException, IOException {
 		CertificateProperties certificateProperties = uaaRestClientProperties.getAuthenticationConfiguration().getCertificate();
 		KeyStore keyStore = loadKeyStore(certificateProperties.getKeyStore(), certificateProperties.getKeyStorePassword());
 		KeyStore trustStore = loadKeyStore(certificateProperties.getTrustStore(), certificateProperties.getTrustStorePassword());
+		TimeoutProperties timeoutProperties = uaaRestClientProperties.getTimeout();
 
 		if (keyStore == null && trustStore == null) {
-			return httpClient;
+			if (httpClient != null) {
+				logIgnoredTimeouts(timeoutProperties);
+				return httpClient;
+			}
+
+			if (!timeoutProperties.isAnyConfigured()) {
+				LOGGER.debug("No HTTP timeout configured, using the default HTTP client of the REST server connector.");
+				return null;
+			}
+
+			return createHttpClient(null, timeoutProperties);
 		}
 
-		return createHttpClientWithSSLContext(httpClient, keyStore, certificateProperties.getKeyStorePassword(), trustStore);
+		return createHttpClientWithSSLContext(httpClient, keyStore, certificateProperties.getKeyStorePassword(), trustStore, timeoutProperties);
 	}
 
 	private KeyStore loadKeyStore(String resourceLocation, String password)
@@ -236,7 +262,7 @@ public class UAARestClientFactory {
 	}
 
 	private CloseableHttpClient createHttpClientWithSSLContext(CloseableHttpClient customHttpClient, KeyStore keyStore, String keyStorePassword,
-		KeyStore trustStore)
+		KeyStore trustStore, TimeoutProperties timeoutProperties)
 		throws GeneralSecurityException {
 
 		if (customHttpClient != null) {
@@ -255,17 +281,91 @@ public class UAARestClientFactory {
 				sslContextBuilder.loadTrustMaterial(trustStore, null);
 			}
 
-			SSLContext sslContext = sslContextBuilder.build();
-
-			HttpClientConnectionManager connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
-				.setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext))
-				.build();
-
-			return HttpClients.custom()
-				.setConnectionManager(connectionManager)
-				.build();
+			return createHttpClient(sslContextBuilder.build(), timeoutProperties);
 		} catch (Exception e) {
 			throw new GeneralSecurityException("Failed to create HttpClient with SSL context", e);
+		}
+	}
+
+	private CloseableHttpClient createHttpClient(SSLContext sslContext, TimeoutProperties timeoutProperties) {
+		PoolingHttpClientConnectionManagerBuilder connectionManagerBuilder = PoolingHttpClientConnectionManagerBuilder.create();
+
+		if (sslContext != null) {
+			connectionManagerBuilder.setTlsSocketStrategy(new DefaultClientTlsStrategy(sslContext));
+		}
+
+		HttpClientBuilder httpClientBuilder = HttpClients.custom();
+
+		if (timeoutProperties.isAnyConfigured()) {
+			validateTimeouts(timeoutProperties);
+
+			ConnectionConfig connectionConfig = createConnectionConfig(timeoutProperties);
+			RequestConfig requestConfig = createRequestConfig(timeoutProperties);
+
+			connectionManagerBuilder.setDefaultConnectionConfig(connectionConfig);
+
+			httpClientBuilder
+				.setDefaultRequestConfig(requestConfig)
+				.evictIdleConnections(IDLE_CONNECTION_EVICT_INTERVAL)
+				.evictExpiredConnections();
+
+			LOGGER.info("HTTP client created with connectTimeout=[{}], socketTimeout=[{}], responseTimeout=[{}], connectionRequestTimeout=[{}]"
+				+ " (a timeout of 0 means infinite, unconfigured timeouts fall back to [{}])",
+				connectionConfig.getConnectTimeout(), connectionConfig.getSocketTimeout(),
+				requestConfig.getResponseTimeout(), requestConfig.getConnectionRequestTimeout(), DEFAULT_TIMEOUT);
+		}
+
+		return httpClientBuilder
+			.setConnectionManager(connectionManagerBuilder.build())
+			.build();
+	}
+
+	static ConnectionConfig createConnectionConfig(TimeoutProperties timeoutProperties) {
+		return ConnectionConfig.custom()
+			.setConnectTimeout(toTimeout(timeoutProperties.getConnectTimeout()))
+			.setSocketTimeout(toTimeout(timeoutProperties.getSocketTimeout()))
+			.build();
+	}
+
+	static RequestConfig createRequestConfig(TimeoutProperties timeoutProperties) {
+		return RequestConfig.custom()
+			.setResponseTimeout(toTimeout(timeoutProperties.getResponseTimeout()))
+			.setConnectionRequestTimeout(toTimeout(timeoutProperties.getConnectionRequestTimeout()))
+			.build();
+	}
+
+	/**
+	 * Rejects all negative timeouts at once so that a misconfiguration does not have to be fixed one property at a time.
+	 */
+	static void validateTimeouts(TimeoutProperties timeoutProperties) {
+		List<String> invalidProperties = new ArrayList<>();
+		collectIfNegative(timeoutProperties.getConnectTimeout(), "connect-timeout", invalidProperties);
+		collectIfNegative(timeoutProperties.getSocketTimeout(), "socket-timeout", invalidProperties);
+		collectIfNegative(timeoutProperties.getResponseTimeout(), "response-timeout", invalidProperties);
+		collectIfNegative(timeoutProperties.getConnectionRequestTimeout(), "connection-request-timeout", invalidProperties);
+
+		if (!invalidProperties.isEmpty()) {
+			throw new IllegalArgumentException("Timeouts must not be negative, use 0 for an infinite timeout: " + invalidProperties);
+		}
+	}
+
+	private static void collectIfNegative(Duration duration, String propertyName, List<String> invalidProperties) {
+		if (duration != null && duration.isNegative()) {
+			invalidProperties.add(propertyName + "=" + duration);
+		}
+	}
+
+	private static Timeout toTimeout(Duration duration) {
+		if (duration == null) {
+			return DEFAULT_TIMEOUT;
+		}
+		return Timeout.of(duration);
+	}
+
+	private static void logIgnoredTimeouts(TimeoutProperties timeoutProperties) {
+		if (timeoutProperties.isAnyConfigured()) {
+			LOGGER.warn("A custom HttpClient has been provided, the configured timeouts {} are ignored."
+				+ " Configure the timeouts on the provided HttpClient instead.", timeoutProperties);
 		}
 	}
 

@@ -33,6 +33,7 @@ package com.mgmtp.a12.uaa.authorization;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
@@ -91,11 +92,14 @@ public class AuthorizationDefinitionService {
 	}
 
 	void loadRules() {
+		List<String> definitionPaths = definitionPaths();
 		try {
 			List<String> errors = schemaValidator.validateAuthorizationFile(parentPath, childPaths);
 			if (!errors.isEmpty()) {
 				errors.forEach(LOGGER::error);
-				throw new InvalidAuthorizationDefinitionException();
+				throw new InvalidAuthorizationDefinitionException(
+					"The authorization definition files %s failed the schema validation with [%d] error(s), the errors are logged above."
+						.formatted(definitionPaths, errors.size()));
 			}
 			AuthorizationDefinition parent = readFiles(Collections.singletonList(parentPath));
 			AuthorizationDefinition child = readFiles(childPaths);
@@ -103,9 +107,22 @@ public class AuthorizationDefinitionService {
 			AuthorizationIntrospectorFactory.getInstance(authorizationDefRepository, environment)
 				.allIntrospectors()
 				.forEach(AuthorizationIntrospector::process);
+		} catch (InvalidAuthorizationDefinitionException | IllegalArgumentException e) {
+			throw e;
 		} catch (Exception e) {
-			throw new IllegalArgumentException("Unable to read definition file", e);
+			throw new IllegalArgumentException("Unable to load the authorization definition files %s".formatted(definitionPaths), e);
 		}
+	}
+
+	private List<String> definitionPaths() {
+		List<String> paths = new ArrayList<>();
+		if (parentPath != null) {
+			paths.add(parentPath);
+		}
+		if (childPaths != null) {
+			paths.addAll(childPaths);
+		}
+		return paths;
 	}
 
 	public void reloadRules() {
@@ -113,18 +130,25 @@ public class AuthorizationDefinitionService {
 		applicationContext.publishEvent(new AuthorizationReloadedEvent());
 	}
 
-	private AuthorizationDefinition readFiles(List<String> paths) throws IOException {
+	private AuthorizationDefinition readFiles(List<String> paths) {
 		if (CollectionUtils.isEmpty(paths)) {
 			return new AuthorizationDefinition();
 		}
 
 		Iterator<String> pathsIterator = paths.listIterator();
-		AuthorizationDefinitionAdapter authorizationDefinition = mapper.readValue(getInputStream(pathsIterator.next()), AuthorizationDefinitionAdapter.class);
-		if (pathsIterator.hasNext()) {
-			ObjectReader reader = mapper.readerForUpdating(authorizationDefinition);
-			while (pathsIterator.hasNext()) {
-				authorizationDefinition = reader.readValue(getInputStream(pathsIterator.next()));
+		String currentPath = pathsIterator.next();
+		AuthorizationDefinitionAdapter authorizationDefinition;
+		try {
+			authorizationDefinition = mapper.readValue(getInputStream(currentPath), AuthorizationDefinitionAdapter.class);
+			if (pathsIterator.hasNext()) {
+				ObjectReader reader = mapper.readerForUpdating(authorizationDefinition);
+				while (pathsIterator.hasNext()) {
+					currentPath = pathsIterator.next();
+					authorizationDefinition = reader.readValue(getInputStream(currentPath));
+				}
 			}
+		} catch (Exception e) {
+			throw new IllegalArgumentException("Unable to read the authorization definition file [%s]".formatted(currentPath), e);
 		}
 		authorizationDefinition.toRepositoryPolicies();
 		return authorizationDefinition;

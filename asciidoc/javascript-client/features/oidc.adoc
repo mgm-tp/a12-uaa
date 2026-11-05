@@ -45,6 +45,68 @@ UaaClient.getOidcClient().processLoginCallbackPopup()
 [source,javascript]
 UaaClient.getOidcClient().login(signinArgs?: SigninRedirectArgs | SigninPopupArgs)
 
+The optional `signinArgs` are forwarded unchanged to `oidc-client-ts`, so any parameter supported by
+`SigninRedirectArgs` / `SigninPopupArgs` (for example `nonce`, `acr_values`, `login_hint` or additional
+`extraQueryParams`) can be added to the authentication request.
+
+*Using a nonce*
+
+The OpenID Connect `nonce` binds an ID token to the authentication request that triggered it and therefore
+mitigates ID token replay attacks. UAA supports it by passing the value through to the OIDC authentication
+request and letting `oidc-client-ts` validate the value that the identity provider echoes back in the ID token.
+
+.How to enable it
+Generate a nonce and pass it to `login`:
+
+[source,javascript]
+----
+function generateNonce() {
+    // `crypto.randomUUID` is only available in secure contexts (HTTPS or localhost),
+    // whereas `crypto.getRandomValues` is available in every context.
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+        return crypto.randomUUID();
+    }
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+UaaClient.getOidcClient().login({ nonce: generateNonce() });
+----
+
+.Caller responsibility
+The application generates the nonce value. UAA does not generate one, and there is no configuration option
+that enables nonce support implicitly. The value must be unique per authentication request and must come from
+a cryptographically secure random source, for example `crypto.randomUUID()` or `crypto.getRandomValues()`.
+Do not reuse a nonce across login attempts and do not derive it from predictable data such as a timestamp,
+a user name or a session identifier.
+
+.What happens automatically
+* `oidc-client-ts` appends the `nonce` parameter to the authentication request sent to the identity provider
+  and stores it together with the request state.
+* When the authentication response is processed, `oidc-client-ts` compares the `nonce` claim of the returned
+  ID token with the stored value.
+* On mismatch or on a missing `nonce` claim the sign-in is rejected. The failure is reported through the regular
+  authentication-failed flow of the UAA client, so no additional error handling is required in the application.
+
+[IMPORTANT]
+====
+Validation of the returned `nonce` claim requires *oidc-client-ts >= 3.5.0*. With older versions the `nonce`
+parameter is still sent to the identity provider, but the value returned in the ID token is not verified.
+UAA 10 declares `oidc-client-ts` as a dependency with the version range `^3.5.0`; make sure that a project which
+pins or hoists `oidc-client-ts` itself does not resolve it to an older version.
+====
+
+[NOTE]
+====
+The identity provider must echo the `nonce` back into the ID token. This is required by the OpenID Connect
+specification and is the default behaviour of Keycloak, but it has to be verified for other identity providers.
+====
+
+.Scope
+Nonce support covers the interactive login described above. It does not cover silent token renewal: renewal
+calls `signinSilent()` internally and offers no injection point for a caller-supplied nonce.
+
 .. Logout:
 [source,javascript]
 UaaClient.getOidcClient().logout()

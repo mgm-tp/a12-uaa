@@ -1,0 +1,26 @@
+plugins {
+	id 'java-library'
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding 'UTF-8'
+    options.compilerArgs.add("-parameters")
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+}
+
+dependencies {
+	api project(':uaa-authentication')
+	api project(':uaa-authentication-principal-extension')
+
+	api libs.springBootAutoconfigure
+	annotationProcessor libs.springBootConfigProcessor
+	api libs.keycloakAdminClient
+
+	testImplementation libs.bundles.springTest
+}
+
+description = 'UAA:: Authentication:: PAT Keycloak'
+

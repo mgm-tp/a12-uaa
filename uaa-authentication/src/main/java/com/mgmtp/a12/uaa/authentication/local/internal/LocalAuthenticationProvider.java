@@ -74,7 +74,8 @@ public class LocalAuthenticationProvider implements AuthenticationProvider {
 					Collections.emptyList());
 			return tokenOut;
 		} catch (Exception e) {
-			LOGGER.warn("Unable to authenticate", e);
+			LOGGER.warn("Unable to authenticate the user [{}] with the [{}] authentication type using the local authentication service [{}]",
+				userName, AuthenticationType.LOCAL, localAuthenticationService.getClass().getName(), e);
 			throw new BadCredentialsException("Wrong credentials", e);
 		}
 

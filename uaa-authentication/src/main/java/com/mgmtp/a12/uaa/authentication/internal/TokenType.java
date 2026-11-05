@@ -35,7 +35,8 @@ public enum TokenType {
 
 	UAABEARER("UAABearer"),
 	BEARER("Bearer"),
-	APIKEY("APIKey");
+	APIKEY("APIKey"),
+	PAT("PAT");
 
 	private String typeName;
 

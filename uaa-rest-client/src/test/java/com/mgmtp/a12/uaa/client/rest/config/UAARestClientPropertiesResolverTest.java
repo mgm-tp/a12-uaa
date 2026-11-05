@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.uaa.client.rest.config;
 
+import java.time.Duration;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,26 @@ public class UAARestClientPropertiesResolverTest {
 			Mockito.verify(mockedConstruction.constructed().get(0), Mockito.atLeastOnce())
 				.readSelfconfiguration(SELFCONFIGURATION_URL, null, "admin", "admin", AuthenticationType.LOCAL
 					.name(), null, ClientType.CONFIDENTIAL, null, "Authorization");
+		}
+	}
+
+	@Test
+	void resolveKeepsLocallyConfiguredTimeouts() {
+		uaaRestClientProperties.getSelfconfiguration().setUrl(SELFCONFIGURATION_URL);
+		uaaRestClientProperties.getTimeout().setResponseTimeout(Duration.ofSeconds(30));
+
+		UAARestClientProperties selfconfiguredProperties = new UAARestClientProperties();
+		selfconfiguredProperties.setUaaBase(new UrlProperty("http://localhost:8080"));
+
+		try (MockedConstruction<ClientSelfconfigurationReader> mockedConstruction = Mockito.mockConstruction(ClientSelfconfigurationReader.class,
+			(reader, context) -> Mockito.when(reader.readSelfconfiguration(Mockito.anyString(), Mockito.any(), Mockito.any(), Mockito.any(),
+					Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+				.thenReturn(selfconfiguredProperties))) {
+
+			UAARestClientProperties resolvedProperties = UAARestClientPropertiesResolver.resolve(uaaRestClientProperties);
+
+			Assertions.assertSame(selfconfiguredProperties, resolvedProperties);
+			Assertions.assertEquals(Duration.ofSeconds(30), resolvedProperties.getTimeout().getResponseTimeout());
 		}
 	}
 

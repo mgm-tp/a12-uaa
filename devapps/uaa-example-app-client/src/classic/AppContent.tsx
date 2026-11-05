@@ -37,6 +37,8 @@ import {
 import { provider as DeviceDetector } from "@com.mgmtp.a12.widgets/widgets-core";
 import {
   addPrefix,
+  Button,
+  Icon,
   joinClassNames,
 } from "@com.mgmtp.a12.widgets/widgets-core";
 import { UserInfoHeader } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
@@ -44,6 +46,7 @@ import { LocalizerContext } from "@com.mgmtp.a12.utils/utils-localization-react"
 import { currentVersion } from "../common/version.js";
 import { EditableRowTable } from "../common/components/EditableRowTable.js";
 import { ImageComponent } from "../common/components/ImageComponent.js";
+import { SettingsScreen } from "../common/components/SettingsScreen.js";
 
 export const AppContent = () => {
   const { localizer } = React.useContext(LocalizerContext);
@@ -65,6 +68,9 @@ export const AppContent = () => {
   );
 
   const phone = DeviceDetector.get() === "phone";
+
+  // plain component state: reaching the settings screen needs no store entry, exactly like mounting the components
+  const [showSettings, setShowSettings] = React.useState(false);
 
   return (
     <ApplicationFrame
@@ -91,6 +97,17 @@ export const AppContent = () => {
                   triggerButtonTitle: "Open menu",
                 },
               }}
+              // next to the user, not underneath: the token screen belongs to the person the menu is showing. An
+              // icon says it in the width the menu has, and the same control leads back to the data once the token
+              // screen is open, which is what the title states.
+              metaElement={
+                <Button
+                  secondary
+                  icon={<Icon>settings</Icon>}
+                  title={showSettings ? "Back to data" : "Settings"}
+                  onClick={() => setShowSettings(!showSettings)}
+                />
+              }
             />,
           ]}
           className={addPrefix("-u-width-full")}
@@ -98,7 +115,7 @@ export const AppContent = () => {
       }
       disableCollapsingSub={DeviceDetector.get() === "desktop"}
       subExpanded={subExpanded}
-      content={<EditableRowTable />}
+      content={showSettings ? <SettingsScreen /> : <EditableRowTable />}
       onExpansionChange={handleExpansionChange}
     />
   );

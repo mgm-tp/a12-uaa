@@ -19,6 +19,15 @@ dependencies {
 	annotationProcessor libs.springBootConfigProcessor
 	api libs.springBootStarterValidation
 
+	testImplementation libs.junitJupter
+	testImplementation libs.junitPlatformLauncher
+	testImplementation libs.springBootTest
+	testImplementation libs.mockitoJunit
+	// AssertableApplicationContext of the runner implements AssertJ's AssertProvider, so the API needs it on the classpath
+	testImplementation libs.assertjCore
+	// the PatConverter contest is between this module's default bean and the Keycloak subclass, and no production
+	// dependency connects the two - a test is the only place both auto-configurations meet
+	testImplementation project(':uaa-authentication-pat-keycloak')
 }
 
 description = 'UAA:: Authentication:: Principal Extension:: Spring Boot AutoConfiguration'

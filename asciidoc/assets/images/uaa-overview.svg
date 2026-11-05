@@ -1,0 +1,118 @@
+<!--
+  UAA overview diagram — see the a12-docs-component-introduction diagram conventions.
+  OUTPUT PATH:  asciidoc/assets/images/uaa-overview.svg
+  EMBEDDED FROM asciidoc/introduction.adoc as:
+      .UAA overview
+      image::assets/images/uaa-overview.svg[...]
+  Static colours only (the documentation page stays light); text stays real <text>.
+  Update this header if the file moves or is re-saved by a tool.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 560" width="1180" height="560" role="img" aria-labelledby="t d" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <title id="t">UAA overview</title>
+  <desc id="d">User Authentication and Authorization is a suite of libraries that run inside the project's own Spring Boot application, one process. Its server-side modules are Authentication, Authorization, Principal Extension, Backend Authentication, and the Java REST Client, and each server module ships a Spring Boot autoconfiguration companion. In the same process it builds on the A12 Kernel model facade and the A12 Utils REST Connector, and on Spring Security and the Spring Framework. The project's own code adds custom authentication types, extended principals, attribute-based rule functions, and backend user creation against UAA extension points. UAA works on authorization rules, which the project authors, and checks access on A12 documents and Java objects. It relies on an external identity provider, Keycloak by default, to validate credentials and issue tokens, and on a token storage database for personal access tokens. The browser client reaches the application through the login endpoints, driven by UAA's JavaScript authentication clients.</desc>
+
+  <defs>
+    <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,1 L9,5 L0,9 z" fill="#64748b"/>
+    </marker>
+    <style>
+      .zone  { font-size:11px; font-weight:600; letter-spacing:.09em; fill:#94a3b8 }
+      .card  { fill:#f8fafc; stroke:#cbd5e1; stroke-width:1 }
+      .block { fill:#ffffff; stroke:#cbd5e1; stroke-width:1 }
+      .lib   { fill:#eef4ff; stroke:#93b4e8; stroke-width:1 }
+      .tp    { fill:#f1f2f4; stroke:#a9b1bd; stroke-width:1 }
+      .own   { fill:#fffdf5; stroke:#d6b877; stroke-width:1; stroke-dasharray:5 3 }
+      .name  { font-size:13.5px; fill:#0f172a }
+      .libnm { font-size:13.5px; fill:#1e3a8a }
+      .tpnm  { font-size:13.5px; fill:#334155 }
+      .lead  { font-size:15px; font-weight:600; fill:#0f172a }
+      .sub   { font-size:12px; fill:#64748b }
+      .cap   { font-size:11px; fill:#64748b; font-style:italic }
+      .libcp { font-size:11px; fill:#3b6bb5; font-style:italic }
+      .band  { font-size:11px; font-weight:600; letter-spacing:.06em; fill:#94a3b8 }
+      .edge  { stroke:#64748b; stroke-width:1.4; fill:none; marker-end:url(#arw) }
+    </style>
+  </defs>
+
+  <!-- context column, left: what UAA works on -->
+  <text class="zone" x="24" y="112">WORKS ON</text>
+  <g class="card"><rect x="24" y="126" width="196" height="52" rx="8"/></g>
+  <text class="name" x="42" y="150">Authorization rules</text>
+  <text class="cap"  x="42" y="168">ABAC / RBAC policies</text>
+  <text class="cap"  x="24" y="198">Authored by the project.</text>
+  <g class="card"><rect x="24" y="222" width="196" height="52" rx="8"/></g>
+  <text class="name" x="42" y="246">A12 documents, Java objects</text>
+  <text class="cap"  x="42" y="264">what access is checked on</text>
+  <path class="edge" d="M220 152 H 300"/>
+  <path class="edge" d="M220 248 H 300"/>
+
+  <!-- the process -->
+  <rect x="300" y="92" width="580" height="436" rx="14" fill="#fcfdfe" stroke="#94a3b8" stroke-width="1.5"/>
+  <text class="lead" x="324" y="122">The project's Spring Boot application (server)</text>
+  <text class="sub"  x="324" y="140">one process — UAA runs as libraries inside it</text>
+
+  <text class="band" x="324" y="164">UAA</text>
+  <g class="block"><rect x="316" y="172" width="168" height="52" rx="8"/></g>
+  <text class="name" x="332" y="194">Authentication</text>
+  <text class="cap"  x="332" y="211">authenticates each request</text>
+  <g class="block"><rect x="500" y="172" width="168" height="52" rx="8"/></g>
+  <text class="name" x="516" y="194">Authorization</text>
+  <text class="cap"  x="516" y="211">ABAC/RBAC rule engine</text>
+  <g class="block"><rect x="684" y="172" width="168" height="52" rx="8"/></g>
+  <text class="name" x="700" y="194">Principal Extension</text>
+  <text class="cap"  x="700" y="211">user, role, access rights</text>
+
+  <g class="block"><rect x="316" y="234" width="168" height="52" rx="8"/></g>
+  <text class="name" x="332" y="256">Backend Authentication</text>
+  <text class="cap"  x="332" y="273">context for jobs</text>
+  <g class="block"><rect x="500" y="234" width="168" height="52" rx="8"/></g>
+  <text class="name" x="516" y="256">Java REST Client</text>
+  <text class="cap"  x="516" y="273">calls secured endpoints</text>
+
+  <text class="cap" x="324" y="308">Each server module ships a Spring Boot autoconfiguration companion.</text>
+
+  <text class="band" x="324" y="332">IN THE SAME PROCESS</text>
+  <g class="lib"><rect x="316" y="340" width="168" height="52" rx="8"/></g>
+  <text class="libnm" x="332" y="362">Kernel model facade</text>
+  <text class="libcp" x="332" y="379">A12 document models</text>
+  <g class="lib"><rect x="500" y="340" width="168" height="52" rx="8"/></g>
+  <text class="libnm" x="516" y="362">A12 Utils REST Connector</text>
+  <text class="libcp" x="516" y="379">REST client transport</text>
+  <g class="tp"><rect x="684" y="340" width="168" height="52" rx="8"/></g>
+  <text class="tpnm" x="700" y="362">Spring Security</text>
+  <text class="cap"  x="700" y="379">and Spring Framework</text>
+
+  <text class="band" x="324" y="416">THE PROJECT'S CODE</text>
+  <g class="own"><rect x="316" y="424" width="536" height="52" rx="8"/></g>
+  <text class="name" x="332" y="446">Custom auth types, extended principals, ABAC functions</text>
+  <text class="cap"  x="332" y="463">written against UAA extension points</text>
+
+  <text class="cap" x="324" y="504">Composition and context only: which part calls which is not shown.</text>
+
+  <!-- context column, right: infrastructure and the browser client -->
+  <text class="zone" x="904" y="112">EXTERNAL INFRASTRUCTURE</text>
+  <g class="card"><rect x="904" y="126" width="252" height="56" rx="8"/></g>
+  <text class="name" x="922" y="150">Identity provider — Keycloak</text>
+  <text class="cap"  x="922" y="168">validates credentials, issues tokens</text>
+  <g class="card"><rect x="904" y="196" width="252" height="56" rx="8"/></g>
+  <text class="name" x="922" y="220">Token storage (database)</text>
+  <text class="cap"  x="922" y="238">personal access tokens</text>
+  <path class="edge" d="M880 150 C 892 150 892 154 902 154"/>
+  <path class="edge" d="M880 210 C 892 210 892 224 902 224"/>
+
+  <text class="zone" x="904" y="300">REACHED THROUGH</text>
+  <g class="card"><rect x="904" y="314" width="252" height="56" rx="8"/></g>
+  <text class="name" x="922" y="338">Browser client</text>
+  <text class="cap"  x="922" y="356">UAA JavaScript clients drive the login flow</text>
+  <path class="edge" d="M902 342 C 892 342 892 360 880 360"/>
+
+  <!-- legend: mandatory when more than one category appears -->
+  <g class="block"><rect x="300" y="532" width="14" height="14" rx="3"/></g>
+  <text class="cap" x="322" y="543">UAA modules</text>
+  <g class="lib"><rect x="430" y="532" width="14" height="14" rx="3"/></g>
+  <text class="cap" x="452" y="543">A12 libraries in the same process</text>
+  <g class="tp"><rect x="672" y="532" width="14" height="14" rx="3"/></g>
+  <text class="cap" x="694" y="543">third-party libraries</text>
+  <g class="own"><rect x="828" y="532" width="14" height="14" rx="3"/></g>
+  <text class="cap" x="850" y="543">the project's own code</text>
+</svg>

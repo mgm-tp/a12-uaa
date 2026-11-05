@@ -71,7 +71,8 @@ public class UAACertificateTokenAcquirer implements TokenAcquirer {
 			authorizationData.setUniqueUserIdentification(null);
 			return authorizationData;
 		} catch (IOException e) {
-			throw new RuntimeException("Cannot get the key store", e);
+			throw new IllegalStateException("Cannot get the key store from the configured resource [%s] for the token type [%s]"
+				.formatted(pathResource, tokenType), e);
 		}
 	}
 

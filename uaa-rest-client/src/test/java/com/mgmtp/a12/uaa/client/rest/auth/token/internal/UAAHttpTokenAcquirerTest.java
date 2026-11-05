@@ -128,7 +128,8 @@ public class UAAHttpTokenAcquirerTest {
 
 			RuntimeException runtimeException = Assertions.assertThrows(RuntimeException.class, () -> uaaHttpTokenAcquirer.acquireToken());
 
-			Assertions.assertEquals("Unable to login", runtimeException.getMessage());
+			Assertions.assertEquals("Unable to login at the URL [%s] with the authentication type [%s]"
+				.formatted(LOGIN_URI, uaaRestClientProperties.getAuthenticationType()), runtimeException.getMessage());
 		}
 	}
 

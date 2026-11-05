@@ -44,13 +44,17 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.Resource;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -77,8 +81,67 @@ import com.mgmtp.a12.uaa.authentication.oauth2.internal.OpaqueTokenDecoder;
 @ConditionalOnAuthentication(AuthenticationType.OAUTH2)
 public class Oauth2SecurityAutoConfiguration {
 
+	private static final Logger LOGGER = LoggerFactory.getLogger(Oauth2SecurityAutoConfiguration.class);
+
 	@Inject
 	private AuthenticationProperties authenticationProperties;
+
+	@Inject
+	private Environment environment;
+
+	// Warn at startup when OAuth discovery is enabled but tokens are not bound to this resource.
+	// Warn-only; validation behavior is unchanged.
+	@PostConstruct
+	void verifyTokenBindingForDiscovery() {
+		collectTokenBindingWarnings().forEach(LOGGER::warn);
+	}
+
+	// Package-private and side-effect free so the detection can be unit-tested without a Spring context.
+	List<String> collectTokenBindingWarnings() {
+		if (!authenticationProperties.getOauth2().getOauthDiscovery().isEnabled()) {
+			return Collections.emptyList();
+		}
+		List<String> warnings = new ArrayList<>();
+		List<Tenant> tenants = authenticationProperties.getOauth2().getResourceserver().getTenants();
+		for (int i = 0; i < tenants.size(); i++) {
+			Tenant.Jwt jwt = tenants.get(i).getJwt();
+			boolean isJwtTenant = StringUtils.isNotBlank(jwt.getIssuerUri())
+				|| StringUtils.isNotBlank(jwt.getJwkSetUri())
+				|| Objects.nonNull(jwt.getPublicKeyLocation());
+			if (!isJwtTenant) {
+				continue;
+			}
+			if (CollectionUtils.isEmpty(jwt.getAudiences())) {
+				warnings.add(("OAuth discovery enabled but resourceserver.tenants[%d].jwt has no 'audiences'; "
+					+ "tokens are not bound to this resource.").formatted(i));
+			}
+			if (StringUtils.isBlank(jwt.getIssuerUri())) {
+				warnings.add(("OAuth discovery enabled but resourceserver.tenants[%d].jwt has no 'issuer-uri'; "
+					+ "issuer validation is not applied.").formatted(i));
+			}
+		}
+		warnings.addAll(springStandardBindingWarnings());
+		return warnings;
+	}
+
+	// Also check Spring's own spring.security.oauth2.resourceserver.jwt.* configuration.
+	private List<String> springStandardBindingWarnings() {
+		String issuerUri = environment.getProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri");
+		String jwkSetUri = environment.getProperty("spring.security.oauth2.resourceserver.jwt.jwk-set-uri");
+		if (StringUtils.isAllBlank(issuerUri, jwkSetUri)) {
+			return Collections.emptyList();
+		}
+		List<String> warnings = new ArrayList<>();
+		if (StringUtils.isBlank(environment.getProperty("spring.security.oauth2.resourceserver.jwt.audiences"))) {
+			warnings.add("OAuth discovery enabled but spring.security.oauth2.resourceserver.jwt has no "
+				+ "'audiences'; tokens are not bound to this resource.");
+		}
+		if (StringUtils.isBlank(issuerUri)) {
+			warnings.add("OAuth discovery enabled but spring.security.oauth2.resourceserver.jwt has no "
+				+ "'issuer-uri'; issuer validation is not applied.");
+		}
+		return warnings;
+	}
 
 	/**
 	 * Default implementation if project doesn't have its own.
@@ -141,7 +204,11 @@ public class Oauth2SecurityAutoConfiguration {
 		List<String> audiences = jwt.getAudiences();
 		Resource publicKeyResource = jwt.getPublicKeyLocation();
 		List<SignatureAlgorithm> algs = jwt.getJwsAlgorithms().stream().map(SignatureAlgorithm::from).toList();
+		// Issuer binding: createDefaultWithIssuer adds JwtIssuerValidator + timestamp/default
+		// checks. Without an issuerUri only the default checks apply (no issuer validation).
 		OAuth2TokenValidator<Jwt> validator = StringUtils.isBlank(issuerUri) ? JwtValidators.createDefault() : JwtValidators.createDefaultWithIssuer(issuerUri);
+		// Audience binding: reject tokens whose 'aud' does not include a configured audience,
+		// so a token minted for another resource is not accepted here. Applied only when audiences are set.
 		if (CollectionUtils.isNotEmpty(audiences)) {
 			validator = new DelegatingOAuth2TokenValidator<>(validator,
 				new JwtClaimValidator<List<String>>(JwtClaimNames.AUD, aud -> aud != null && !Collections.disjoint(aud, audiences)));

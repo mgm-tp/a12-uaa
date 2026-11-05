@@ -72,7 +72,8 @@ public class AuthenticationController {
 	@GetMapping(value = "currentUser", produces = MediaType.APPLICATION_JSON_VALUE)
 	public ExternalPrincipal currentUser() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		Optional.ofNullable(authentication).orElseThrow(() -> new IllegalStateException("No user in the security context"));
+		Optional.ofNullable(authentication).orElseThrow(() -> new IllegalStateException(
+			"No user in the security context, the [currentUser] endpoint requires an authenticated user"));
 		Object principal = authentication.getPrincipal();
 		if (principal instanceof UserDetails details) {
 			return principalConverterService.convertPrincipal(details);

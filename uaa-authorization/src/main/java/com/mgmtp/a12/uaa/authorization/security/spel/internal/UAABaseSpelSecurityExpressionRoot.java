@@ -61,7 +61,8 @@ public class UAABaseSpelSecurityExpressionRoot extends SecurityExpressionRoot {
 
 	public boolean isResourceName(Object resource, String name) {
 		if (resource == null) {
-			throw new RuntimeException("No resource object");
+			throw new IllegalArgumentException(
+				"No resource object was passed to the [isResourceName] expression which checks the resource against the expected type [%s]".formatted(name));
 		}
 		Object realResource = ObjectResolver.resolveDataObject(resource);
 		return Optional.ofNullable(realResource).map(r -> r.getClass().getCanonicalName().equals(name)).orElse(false);
@@ -147,5 +148,9 @@ public class UAABaseSpelSecurityExpressionRoot extends SecurityExpressionRoot {
 			LOGGER.debug("Missing property [{}] on object [{}]", propertyName, ClassUtils.getName(element));
 		}
 		return null;
+	}
+
+	public boolean isNotPatAuthenticated() {
+		return !"PatAuthentication".equals(getAuthentication().getClass().getSimpleName());
 	}
 }

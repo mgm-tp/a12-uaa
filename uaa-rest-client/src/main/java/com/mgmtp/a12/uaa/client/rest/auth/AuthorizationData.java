@@ -31,6 +31,8 @@
  */
 package com.mgmtp.a12.uaa.client.rest.auth;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -119,7 +121,14 @@ public class AuthorizationData {
 
 	public void validate() {
 		if (!isValid()) {
-			throw new RuntimeException("Missing required cookies/header authenticationToken=null");
+			List<String> missing = new ArrayList<>(2);
+			if (authenticationToken == null) {
+				missing.add("authenticationToken");
+			}
+			if (authenticationTokenType == null) {
+				missing.add("authenticationTokenType");
+			}
+			throw new IllegalStateException("Missing required cookies/header %s in the authorization data".formatted(missing));
 		}
 	}
 

@@ -36,6 +36,30 @@ readonly additionalItems?: {
     readonly orientation: "top" | "bottom";
     readonly element: React.ReactNode;
 }[];
+readonly metaElement?: React.ReactNode;
+----
+
+An entry of *additionalItems* becomes a row of its own in the menu: *top* above the "Sign In as" line, *bottom* below the logout button.
+
+====== metaElement
+
+*metaElement* renders an element at the right end of the "Sign In as" line, in the same row as the user.
+Use it for a control that belongs to the logged-in user - a link to their settings for example.
+
+[source,tsx]
+----
+<UserInfoHeader
+    loggedInAsLabel="Sign In as"
+    logoutButtonLabel="Sign Out"
+    metaElement={
+        <Button
+            secondary
+            icon={<Icon>settings</Icon>}
+            title="Settings"
+            onClick={() => navigate("/settings")}
+        />
+    }
+/>
 ----
 
 [NOTE]

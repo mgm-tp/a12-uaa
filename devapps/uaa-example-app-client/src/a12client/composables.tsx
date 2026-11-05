@@ -54,14 +54,14 @@ import { ImageComponent } from "../common/components/ImageComponent.js";
 import { put, takeEvery } from "typed-redux-saga";
 
 export const withThemeProvider = <T extends A12ApplicationConfig>(cfg: T) =>
-  addWrapper<T>(ThemeContextProvider, "outer")(cfg);
+  addWrapper(ThemeContextProvider, "outer")(cfg);
 
 export const withLocalizationProvider = <T extends A12ApplicationConfig>(
   cfg: T,
-) => addWrapper<T>(LocalizationProvider, "outer")(cfg);
+) => addWrapper(LocalizationProvider, "outer")(cfg);
 
 export const withLoginPage = <T extends A12ApplicationConfig>(cfg: T) =>
-  addWrapper<T>(({ children }) => {
+  addWrapper(({ children }) => {
     const authState = useSelector(UaaSelectors.state);
 
     if (authState === AuthenticationState.NOT_AUTHENTICATED) {
@@ -76,10 +76,10 @@ export const withLoginPage = <T extends A12ApplicationConfig>(cfg: T) =>
   }, "inner")(cfg);
 
 export const withEditableRowTable = <T extends A12ApplicationConfig>(cfg: T) =>
-  addLayout<T>("ContentLayout", { component: () => <EditableRowTable /> })(cfg);
+  addLayout("ContentLayout", { component: () => <EditableRowTable /> })(cfg);
 
 export const withFrameLayout = <T extends A12ApplicationConfig>(cfg: T) =>
-  modifyLayout<T>("ApplicationFrame", (layout) => {
+  modifyLayout("ApplicationFrame", (layout) => {
     return {
       ...layout,
       component: (props: FrameViews.LayoutProps) => (

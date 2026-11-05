@@ -37,6 +37,9 @@ import java.security.NoSuchAlgorithmException;
 
 public class KeyPairUtils {
 
+	private static final String KEY_ALGORITHM = "RSA";
+	private static final int KEY_SIZE_BITS = 2048;
+
 	private static final KeyPair DEFAULT_KEY_PAIR = generateKeyPair();
 
 	public static KeyPair getDefaultKeyPair() {
@@ -46,11 +49,12 @@ public class KeyPairUtils {
 	private static KeyPair generateKeyPair() {
 		KeyPairGenerator keyPairGenerator;
 		try {
-			keyPairGenerator = KeyPairGenerator.getInstance("RSA");
-			keyPairGenerator.initialize(2048);
+			keyPairGenerator = KeyPairGenerator.getInstance(KEY_ALGORITHM);
+			keyPairGenerator.initialize(KEY_SIZE_BITS);
 			return keyPairGenerator.generateKeyPair();
 		} catch (NoSuchAlgorithmException e) {
-			throw new RuntimeException(e);
+			throw new IllegalStateException("Unable to generate the default key pair for the algorithm [%s] with a key size of [%d] bit(s)"
+				.formatted(KEY_ALGORITHM, KEY_SIZE_BITS), e);
 		}
 	}
 }

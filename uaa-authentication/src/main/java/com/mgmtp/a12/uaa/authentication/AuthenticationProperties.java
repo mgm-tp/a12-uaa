@@ -31,6 +31,7 @@
  */
 package com.mgmtp.a12.uaa.authentication;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -90,6 +91,7 @@ public class AuthenticationProperties {
 	private List<String> apiKeyWhiteListAccessUrlPatterns = new ArrayList<>();
 	private List<String> certificateWhiteListAccessUrlPatterns = new ArrayList<>();
 	private Cookie cookie = new Cookie();
+	private PatProperties pat = new PatProperties();
 
 	public List<String> getCertificateWhiteListAccessUrlPatterns() {
 		return certificateWhiteListAccessUrlPatterns;
@@ -249,6 +251,10 @@ public class AuthenticationProperties {
 
 	public void setCookie(Cookie cookie) {
 		this.cookie = cookie;
+	}
+
+	public PatProperties getPat() {
+		return pat;
 	}
 
 	public static class SamlProperties {
@@ -589,8 +595,14 @@ public class AuthenticationProperties {
 
 		private final ResourceServer resourceserver = new ResourceServer();
 
+		private final OauthDiscovery oauthDiscovery = new OauthDiscovery();
+
 		public ResourceServer getResourceserver() {
 			return resourceserver;
+		}
+
+		public OauthDiscovery getOauthDiscovery() {
+			return oauthDiscovery;
 		}
 
 		public EnabledProperty getIdpLogout() {
@@ -713,6 +725,74 @@ public class AuthenticationProperties {
 						this.introspectionUri = introspectionUri;
 					}
 				}
+			}
+		}
+
+		/**
+		 * OAuth discovery properties. Opt-in and OFF by default.
+		 *
+		 * <p>On Spring Security 7+, protected-resource metadata and the {@code WWW-Authenticate}
+		 * challenge (with {@code resource_metadata}) are provided natively by the framework. When
+		 * {@code enabled} is {@code true}, UAA configures that native support:
+		 * it advertises {@code authorization_servers} (explicit here, or derived from
+		 * {@code resourceserver.tenants[].jwt.issuerUri}) and the supported {@code scopes}, and installs
+		 * the challenge-emitting entry point. When {@code false}, UAA adds none of that and keeps the
+		 * existing authentication behavior unchanged.
+		 */
+		public static class OauthDiscovery {
+			/** Master opt-in switch. Default {@code false} keeps behavior unchanged. */
+			private boolean enabled = false;
+			/** Resource identifier; overrides the request-derived default. Absolute HTTPS in production. */
+			private String resource;
+			/** Authorization servers advertised in the metadata; default: derived from tenants[].jwt.issuerUri. */
+			private List<String> authorizationServers;
+			/** Scopes advertised in the metadata. */
+			private List<String> scopesSupported;
+			/**
+			 * Optional realm label for the WWW-Authenticate challenge. Unset by default: the {@code realm}
+			 * parameter is then omitted from the challenge (it is only a human-facing label and MCP/OAuth
+			 * clients ignore it). Set a value only if you want it shown.
+			 */
+			private String realm;
+
+			public boolean isEnabled() {
+				return enabled;
+			}
+
+			public void setEnabled(boolean enabled) {
+				this.enabled = enabled;
+			}
+
+			public String getResource() {
+				return resource;
+			}
+
+			public void setResource(String resource) {
+				this.resource = resource;
+			}
+
+			public List<String> getAuthorizationServers() {
+				return authorizationServers;
+			}
+
+			public void setAuthorizationServers(List<String> authorizationServers) {
+				this.authorizationServers = authorizationServers;
+			}
+
+			public List<String> getScopesSupported() {
+				return scopesSupported;
+			}
+
+			public void setScopesSupported(List<String> scopesSupported) {
+				this.scopesSupported = scopesSupported;
+			}
+
+			public String getRealm() {
+				return realm;
+			}
+
+			public void setRealm(String realm) {
+				this.realm = realm;
 			}
 		}
 	}
@@ -849,6 +929,152 @@ public class AuthenticationProperties {
 			UNSET,
 			LAX,
 			STRICT
+		}
+	}
+
+	public static class PatProperties {
+
+		private String tokenPrefix = "uaapat";
+
+		private boolean allowNonExpiring = false;
+
+		private Duration maxLifetime = Duration.ofDays(90);
+
+		private Duration defaultLifetime = Duration.ofDays(30);
+
+		private int maxTokensPerUser = 5;
+
+		private int bcryptStrength = 10;
+
+		private boolean cachedTokenStorage = false;
+
+		private Duration markUsedThrottleInterval = Duration.ofMinutes(5);
+
+		private List<String> whiteListAccessUrlPatterns = new ArrayList<>();
+
+		private CleanupProperties cleanup = new CleanupProperties();
+
+		/**
+		 * @return the prefix every issued token carries, which makes it recognizable in logs and to secret scanners.
+		 */
+		public String getTokenPrefix() {
+			return tokenPrefix;
+		}
+
+		public void setTokenPrefix(String tokenPrefix) {
+			this.tokenPrefix = tokenPrefix;
+		}
+
+		public boolean isAllowNonExpiring() {
+			return allowNonExpiring;
+		}
+
+		public void setAllowNonExpiring(boolean allowNonExpiring) {
+			this.allowNonExpiring = allowNonExpiring;
+		}
+
+		public Duration getMaxLifetime() {
+			return maxLifetime;
+		}
+
+		public void setMaxLifetime(Duration maxLifetime) {
+			this.maxLifetime = maxLifetime;
+		}
+
+		public Duration getDefaultLifetime() {
+			return defaultLifetime;
+		}
+
+		public void setDefaultLifetime(Duration defaultLifetime) {
+			this.defaultLifetime = defaultLifetime;
+		}
+
+		public int getMaxTokensPerUser() {
+			return maxTokensPerUser;
+		}
+
+		public void setMaxTokensPerUser(int maxTokensPerUser) {
+			this.maxTokensPerUser = maxTokensPerUser;
+		}
+
+		public int getBcryptStrength() {
+			return bcryptStrength;
+		}
+
+		public void setBcryptStrength(int bcryptStrength) {
+			this.bcryptStrength = bcryptStrength;
+		}
+
+		public boolean isCachedTokenStorage() {
+			return cachedTokenStorage;
+		}
+
+		public void setCachedTokenStorage(boolean cachedTokenStorage) {
+			this.cachedTokenStorage = cachedTokenStorage;
+		}
+
+		public Duration getMarkUsedThrottleInterval() {
+			return markUsedThrottleInterval;
+		}
+
+		public void setMarkUsedThrottleInterval(Duration markUsedThrottleInterval) {
+			this.markUsedThrottleInterval = markUsedThrottleInterval;
+		}
+
+		public List<String> getWhiteListAccessUrlPatterns() {
+			return whiteListAccessUrlPatterns;
+		}
+
+		public void setWhiteListAccessUrlPatterns(List<String> whiteListAccessUrlPatterns) {
+			this.whiteListAccessUrlPatterns = whiteListAccessUrlPatterns;
+		}
+
+		public CleanupProperties getCleanup() {
+			return cleanup;
+		}
+
+		public void setCleanup(CleanupProperties cleanup) {
+			this.cleanup = cleanup;
+		}
+
+		/**
+		 * Settings of the scheduled clean-up of dead personal access token records, disabled by default.
+		 * <p>
+		 * {@code retention} is the grace period between the moment a record dies — it expires or is revoked — and the
+		 * moment the job may delete it. An expired token stays visible in the management list until then, which is how its
+		 * owner learns why their client stopped working.
+		 */
+		public static class CleanupProperties {
+
+			private boolean enabled = false;
+
+			private String cron = "0 0 0 * * *";
+
+			private Duration retention = Duration.ofDays(30);
+
+			public boolean isEnabled() {
+				return enabled;
+			}
+
+			public void setEnabled(boolean enabled) {
+				this.enabled = enabled;
+			}
+
+			public String getCron() {
+				return cron;
+			}
+
+			public void setCron(String cron) {
+				this.cron = cron;
+			}
+
+			public Duration getRetention() {
+				return retention;
+			}
+
+			public void setRetention(Duration retention) {
+				this.retention = retention;
+			}
 		}
 	}
 

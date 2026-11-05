@@ -27,7 +27,8 @@ THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPR
 :sectnums:
 :sectnumlevels: 3
 
-include::security.adoc[]
+include::introduction.adoc[leveloffset=+1]
+include::authentication/authentication.adoc[]
 include::authorization/authorization.adoc[]
 include::authentication/backend.adoc[]
 include::user/principal-extension.adoc[]

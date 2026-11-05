@@ -209,7 +209,9 @@ public class UAARestClientInterceptorFactoryTest {
 
 		RuntimeException runtimeException =
 			Assertions.assertThrows(RuntimeException.class, () -> UAARestClientInterceptorFactory.createAuthorizationInterceptor(uaaRestClientProperties));
-		Assertions.assertEquals("Unable to load data store", runtimeException.getMessage());
+		Assertions.assertEquals(
+			"Unable to load data store, the file of the configured resource [class path resource [fileNotFound.txt]] is not accessible",
+			runtimeException.getMessage());
 	}
 
 	@Test

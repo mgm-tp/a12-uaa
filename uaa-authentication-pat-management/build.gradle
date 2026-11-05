@@ -1,0 +1,27 @@
+plugins {
+	id 'java-library'
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding 'UTF-8'
+    options.compilerArgs.add("-parameters")
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+}
+
+dependencies {
+	api project(':uaa-authentication')
+	api project(':uaa-authorization')
+
+	api libs.springBootAutoconfigure
+	annotationProcessor libs.springBootConfigProcessor
+	api libs.springWeb
+	api libs.springWebMvc
+
+	testImplementation libs.bundles.springTest
+}
+
+description = 'UAA:: Authentication:: PAT Management'
+

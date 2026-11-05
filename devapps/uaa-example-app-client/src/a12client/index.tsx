@@ -53,7 +53,7 @@ import {
   combineFeatures,
   createA12ApplicationSetup,
   withModel,
-  withReducerMap,
+  addReducerMap,
 } from "@com.mgmtp.a12.client/client-core";
 import { withPlatformModelLoader } from "@com.mgmtp.a12.client/client-core/modelLoader";
 import { withUaa } from "@com.mgmtp.a12.uaa/uaa-authentication-a12-client";
@@ -67,7 +67,7 @@ const { store, Component, initialActions } = createA12ApplicationSetup(
 
   combineFeatures(
     withModel(appModel),
-    withReducerMap({ appReducer: Localization.localeReducer }),
+    addReducerMap({ appReducer: Localization.localeReducer }),
     addCustomSagas(logoutFailedSaga),
     withPlatformModelLoader,
 

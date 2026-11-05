@@ -143,7 +143,7 @@ function logoutSamlRedirect(configuration: UaaSamlConfiguration) {
 		formNode.action = encodeURI(baseUrl + logoutUrl);
 	}
 	formNode.requestSubmit();
-	reduxStore.dispatch(UaaActions.loggedOut());
+	reduxStore.dispatch(UaaActions.loggedOut({ pendingRedirect: true }));
 }
 
 /**

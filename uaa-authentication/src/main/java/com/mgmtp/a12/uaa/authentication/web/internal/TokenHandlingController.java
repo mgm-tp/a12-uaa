@@ -173,7 +173,8 @@ public class TokenHandlingController {
 			try {
 				redirectSupport.performFailureRedirect(new DefaultRedirectStrategy(), request, response, null);
 			} catch (IOException e) {
-				throw new RuntimeException(e);
+				throw new IllegalStateException("Unable to perform the failure redirect after a failed code exchange for the request [%s %s]"
+					.formatted(request.getMethod(), request.getRequestURI()), e);
 			}
 		});
 	}

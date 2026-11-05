@@ -42,8 +42,8 @@ import {
 	addWrapper,
 	combineFeatures,
 	setConfigured,
-	withApplicationResetTriggers,
-	withReducerMap
+	setApplicationResetTriggers,
+	addReducerMap
 } from "@com.mgmtp.a12.client/client-core";
 import {
 	type UaaClientConfiguration,
@@ -92,7 +92,7 @@ export type ApplicationWithUaaConfig = RequireFeatures<
 // ============================================================================
 
 const addUaaBusyTriggers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
-	addApplicationBusyTriggers<T>({
+	addApplicationBusyTriggers({
 		start: [
 			UaaActions.loggingInLocal,
 			UaaActions.loggingInLDAP,
@@ -103,17 +103,17 @@ const addUaaBusyTriggers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
 	})(cfg);
 
 const addUaaResetTriggers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
-	withApplicationResetTriggers<T>({
+	setApplicationResetTriggers({
 		resetRequested: [UaaActions.logoutRequested],
 		resetConfirmed: UaaActions.loggingOut() as unknown as Action,
 		reset: [UaaActions.loggedOut]
 	})(cfg);
 
 const addUaaMiddlewares = <T extends ApplicationWithUaaConfig>(cfg: T) =>
-	addAdditionalMiddlewares<T>(...UaaMiddlewares())(cfg);
+	addAdditionalMiddlewares(...UaaMiddlewares())(cfg);
 
 const addUaaReducers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
-	withReducerMap<T>({ uaa: UaaReducer })(cfg);
+	addReducerMap({ uaa: UaaReducer })(cfg);
 
 const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 	const clientConfigure = cfg.uaa?.configuration;
@@ -129,7 +129,7 @@ const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 	};
 	UaaProviderWrapper.displayName = "UaaProviderWrapper";
 
-	return addWrapper<T>(UaaProviderWrapper, "outer")(cfg);
+	return addWrapper(UaaProviderWrapper, "outer")(cfg);
 };
 
 // ============================================================================

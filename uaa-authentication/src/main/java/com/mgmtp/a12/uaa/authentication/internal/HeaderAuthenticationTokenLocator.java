@@ -60,7 +60,10 @@ public class HeaderAuthenticationTokenLocator implements AuthenticationTokenLoca
 		if (!StringUtils.startsWithIgnoreCase(authHeader, tokenType.name())) {
 			return Optional.empty();
 		}
-		String token = StringUtils.trim(StringUtils.replaceIgnoreCase(authHeader, tokenType.name(), ""));
+		// only the leading type is removed. Replacing every occurrence would corrupt any token whose own value contains
+		// the type name — a personal access token starts with its own prefix, so "PAT uaapat_id_secret" used to arrive as
+		// "uaa_id_secret".
+		String token = StringUtils.trim(StringUtils.removeStartIgnoreCase(authHeader, tokenType.name()));
 		return Optional.of(token);
 	}
 

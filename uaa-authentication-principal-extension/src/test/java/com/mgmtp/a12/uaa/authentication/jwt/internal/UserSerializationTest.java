@@ -33,6 +33,7 @@ package com.mgmtp.a12.uaa.authentication.jwt.internal;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 
@@ -55,6 +56,12 @@ import com.mgmtp.a12.uaa.authentication.principal.ExtendedPrincipal;
 import com.mgmtp.a12.uaa.authentication.principal.PrincipalFactory;
 import com.mgmtp.a12.uaa.authentication.principal.Role;
 import com.mgmtp.a12.uaa.authentication.principal.internal.UAAPrincipalFactory;
+import com.mgmtp.a12.uaa.authentication.principal.internal.jackson.UAAExtendedUserDeserializer;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 @ExtendWith(SpringExtension.class)
 public class UserSerializationTest {
@@ -90,6 +97,45 @@ public class UserSerializationTest {
 		Assertions.assertEquals(principal.getExtendedPrincipalData(), deserializedPrincipal.getExtendedPrincipalData());
 		Assertions.assertEquals(principal.getRelyingPartyRegistrationId(), deserializedPrincipal.getRelyingPartyRegistrationId());
 		Assertions.assertEquals(principal.getAdditionalProperties().get("test"), deserializedPrincipal.getAdditionalProperties().get("test"));
+	}
+
+	@Test
+	public void deserializationEmitsNoWarnings() {
+		Logger deserializerLogger = (Logger) org.slf4j.LoggerFactory.getLogger(UAAExtendedUserDeserializer.class.getName());
+		ListAppender<ILoggingEvent> appender = new ListAppender<>();
+		appender.start();
+		deserializerLogger.addAppender(appender);
+		try {
+			Collection<GrantedAuthority> grantedAuthorities = List.of(new Role.Builder("rest_role").build());
+			ExtendedPrincipal principal = new ExtendedPrincipal("test", "pwd", grantedAuthorities, "extendedData");
+			principal.setEmail("email");
+			principal.setFirstname("firstname");
+			principal.setLastname("lastname");
+			principal.addAdditionalProperty("test", "value");
+			principal.setRelayingPartyRegistration("registration");
+
+			JwtTokenData tokenData = jwtTokenGenerator.generateToken(principal);
+			ExtendedPrincipal deserialized =
+				(ExtendedPrincipal) jwtTokenVerifier.unpackToken(tokenData.getToken()).getPrincipal();
+
+			// Properties must actually be populated - guards against the fix over-filtering and
+			// silently dropping real values while still emitting no warnings.
+			Assertions.assertEquals("email", deserialized.getEmail());
+			Assertions.assertEquals("firstname", deserialized.getFirstname());
+			Assertions.assertEquals("registration", deserialized.getRelyingPartyRegistrationId());
+			Assertions.assertEquals("value", deserialized.getAdditionalProperties().get("test"));
+
+			// Core assertion for A12UAA-2806: no swallowed-NPE warnings during deserialization.
+			List<String> warnings = appender.list.stream()
+				.filter(event -> event.getLevel().isGreaterOrEqual(Level.WARN))
+				.map(ILoggingEvent::getFormattedMessage)
+				.collect(Collectors.toList());
+			Assertions.assertTrue(warnings.isEmpty(),
+				"Deserialization must not log warnings, but got: " + warnings);
+		} finally {
+			deserializerLogger.detachAppender(appender);
+			appender.stop();
+		}
 	}
 
 	@Configuration

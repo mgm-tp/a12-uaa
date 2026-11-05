@@ -111,6 +111,82 @@ The token renewal job will stop when the user logout.
 The token renewal does not support DELEGATED, CERTIFICATE and API_KEY modes where it's not needed.
 ====
 
+[[rest-client-http-timeouts]]
+=== HTTP Timeouts
+
+The HTTP client used by the REST connectors supports four timeouts, all of them optional:
+
+[%autowidth.stretch,options="header"]
+|================================================================================
+|Configuration property |Default value |Usage |Remark
+|`mgmtp.a12.uaa.authentication.client.rest.timeout.connect-timeout` | `` | Maximum time to wait until a connection to the server is established. |
+|`mgmtp.a12.uaa.authentication.client.rest.timeout.socket-timeout` | `` | Maximum period of inactivity between two consecutive data packets on an established connection. |
+|`mgmtp.a12.uaa.authentication.client.rest.timeout.response-timeout` | `` | Maximum time to wait for the response of a request. |
+|`mgmtp.a12.uaa.authentication.client.rest.timeout.connection-request-timeout` | `` | Maximum time to wait for a connection from the connection pool. |
+|================================================================================
+
+Values are durations, e.g. `30s`, `5m` or `1500ms`.
+
+The timeouts behave as follows:
+
+* If none of the four properties is configured, nothing changes.
+Without a key store or trust store the default HTTP client of the REST server connector is used, which applies five minutes to all four timeouts.
+With a key store or trust store UAA creates the HTTP client itself and applies no timeout configuration at all, which leaves the response timeout infinite, see the note below.
+* As soon as at least one property is configured, UAA creates the HTTP client itself and every property that is left unconfigured falls back to five minutes.
+Without a key store or trust store the timeouts you do not configure therefore keep their previous effective value of five minutes.
+With a key store or trust store they change from the defaults of the HTTP client library to five minutes, which bounds requests that were previously unbounded.
+* A value of `0` means an infinite timeout.
+
+[WARNING]
+====
+If you supply your own HTTP client through `UAARestClientFactoryBuilder.withHttpClient()`, these properties have no effect, because timeouts cannot be applied to an already created client.
+Configure the timeouts directly on the client you supply.
+An exception is the `CERTIFICATE` case described below.
+====
+
+[NOTE]
+====
+If a key store or trust store is configured, UAA has to create an HTTP client with the corresponding SSL context, and a client supplied through `UAARestClientFactoryBuilder.withHttpClient()` is replaced.
+That client is created without any timeout configuration as long as none of the four properties is configured, which means the response timeout is infinite.
+Configure at least one of the properties to bound such requests.
+====
+
+In a Spring Boot application the timeouts are configured by properties:
+
+[source,properties]
+----
+mgmtp.a12.uaa.authentication.client.rest.timeout.connect-timeout=10s
+mgmtp.a12.uaa.authentication.client.rest.timeout.socket-timeout=30s
+mgmtp.a12.uaa.authentication.client.rest.timeout.response-timeout=30s
+mgmtp.a12.uaa.authentication.client.rest.timeout.connection-request-timeout=10s
+----
+
+In a plain Java or Spring application they are set on `UAARestClientProperties`:
+
+[source,java]
+----
+UAARestClientProperties restClientProperties = new UAARestClientProperties();
+// ... other configuration
+
+TimeoutProperties timeoutProperties = restClientProperties.getTimeout();
+timeoutProperties.setConnectTimeout(Duration.ofSeconds(10));
+timeoutProperties.setSocketTimeout(Duration.ofSeconds(30));
+timeoutProperties.setResponseTimeout(Duration.ofSeconds(30));
+timeoutProperties.setConnectionRequestTimeout(Duration.ofSeconds(10));
+
+UAARestClientFactory uaaRestClientFactory = UAARestClientFactoryBuilder.withConfiguration(restClientProperties).build();
+----
+
+To keep all timeouts infinite, configure all four of them with `0`:
+
+[source,properties]
+----
+mgmtp.a12.uaa.authentication.client.rest.timeout.connect-timeout=0
+mgmtp.a12.uaa.authentication.client.rest.timeout.socket-timeout=0
+mgmtp.a12.uaa.authentication.client.rest.timeout.response-timeout=0
+mgmtp.a12.uaa.authentication.client.rest.timeout.connection-request-timeout=0
+----
+
 [[rest-client-usage]]
 === Getting Started
 

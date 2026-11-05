@@ -122,7 +122,8 @@ public class UAAMethodSecurityExpressionHandler extends DefaultMethodSecurityExp
 	@Override
 	public StandardEvaluationContext createEvaluationContextInternal(Authentication auth, MethodInvocation mi) {
 
-		Optional.ofNullable(auth).orElseThrow(() -> new IllegalArgumentException("Authentication object cannot be null"));
+		Optional.ofNullable(auth).orElseThrow(() -> new IllegalArgumentException(
+			"Authentication object cannot be null, it is required to evaluate the security expression of the method [%s]".formatted(describeMethod(mi))));
 
 		UAAMethodSecurityEvaluationContext uaaEvaluationContext = new UAAMethodSecurityEvaluationContext(mi);
 		uaaEvaluationContext.setUAARootObject(createSecurityExpressionRootInternal(auth, mi, uaaEvaluationContext));
@@ -137,6 +138,13 @@ public class UAAMethodSecurityExpressionHandler extends DefaultMethodSecurityExp
 		uaaEvaluationContext.setBeanResolver(getBeanResolver());
 
 		return fillEvaluationContext(mi, uaaEvaluationContext);
+	}
+
+	private String describeMethod(MethodInvocation invocation) {
+		return Optional.ofNullable(invocation)
+			.map(MethodInvocation::getMethod)
+			.map(method -> "%s#%s".formatted(method.getDeclaringClass().getName(), method.getName()))
+			.orElse("unknown");
 	}
 
 	private String constructDefaultResource(MethodInvocation invocation) {

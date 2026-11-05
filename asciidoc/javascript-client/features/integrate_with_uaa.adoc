@@ -108,6 +108,10 @@ It can be UAABearer or regular Bearer +
 Default value is true +
 .. *_showTargetPageAfterTokenExchangeHandler_*: (Optional) Change the behaviour to show the page after saml token exchange process, default is browser redirect +
 
+NOTE: When the logout redirects to the identity provider, UAA dispatches `loggedOut` with the payload `{ pendingRedirect: true }`.
+The authentication state is then kept until the browser navigates away, so that no login page is rendered in the meantime.
+Applications that dispatch `loggedOut` themselves, for example to reset the state after a silent renew error, must omit that payload.
+
 Example determine the configuration of Oidc authentication:
 
 [source,javascript]

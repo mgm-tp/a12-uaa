@@ -50,6 +50,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -61,6 +62,7 @@ import com.mgmtp.a12.uaa.authentication.internal.LambdaUtils;
 import com.mgmtp.a12.uaa.authentication.log.internal.LoggingFilter;
 import com.mgmtp.a12.uaa.authentication.security.FilterRegistration;
 import com.mgmtp.a12.uaa.authentication.security.UAASecurityConfigurer;
+import com.mgmtp.a12.uaa.authentication.security.login.internal.UAADiscoveryAuthenticationEntryPoint;
 import com.mgmtp.a12.uaa.authentication.security.login.internal.UAALoginEntryPoint;
 
 @EnableWebSecurity
@@ -125,6 +127,9 @@ public class UAAGlobalSecurityConfiguration {
 			authenticationProperties.getContextPath() + "/uaa-authentication/token",
 			authenticationProperties.getContextPath() + "/uaa-authentication/exchangeAuthorizationCodeToToken/authorize",
 			authenticationProperties.getContextPath() + "/uaa-authentication/exchangeAuthorizationCodeToToken"));
+		// The protected-resource metadata endpoint (/.well-known/oauth-protected-resource) is served by
+		// Spring Security's native filter, which short-circuits before authorization, so it needs no
+		// permit-all entry here.
 		LOGGER.info("PermitAll URLs [{}]. UAA infrastructure still applied but bypassed.", StringUtils.join(permitAllUrls, ","));
 		http.authorizeHttpRequests(
 			(authorizedHttpRequest) -> {
@@ -139,7 +144,7 @@ public class UAAGlobalSecurityConfiguration {
 			}));
 		http
 			.exceptionHandling(handling -> handling.accessDeniedHandler(uaaAccessDeniedHandler())
-				.authenticationEntryPoint(new UAALoginEntryPoint(authenticationProperties.getUnauthorizedCode())))
+				.authenticationEntryPoint(resolveAuthenticationEntryPoint()))
 			.requestCache(cache -> cache.disable())
 			.csrf(csrf -> csrf.disable())
 			.rememberMe(me -> me.disable());
@@ -190,6 +195,22 @@ public class UAAGlobalSecurityConfiguration {
 
 	private String contextPath() {
 		return "%s/**".formatted(authenticationProperties.getContextPath());
+	}
+
+	/**
+	 * Selects the entry point for unauthenticated requests. When OAuth discovery is enabled the
+	 * response also carries the {@code resource_metadata} challenge, but keeps the existing
+	 * {@link UAALoginEntryPoint} status and body for every authentication type. Otherwise the plain
+	 * {@link UAALoginEntryPoint} is used.
+	 */
+	AuthenticationEntryPoint resolveAuthenticationEntryPoint() {
+		int unauthorizedCode = authenticationProperties.getUnauthorizedCode();
+		AuthenticationProperties.Oauth2Properties.OauthDiscovery discovery =
+			authenticationProperties.getOauth2().getOauthDiscovery();
+		if (discovery.isEnabled()) {
+			return new UAADiscoveryAuthenticationEntryPoint(unauthorizedCode, discovery.getRealm());
+		}
+		return new UAALoginEntryPoint(unauthorizedCode);
 	}
 
 	protected void configureStandardFilters(HttpSecurity http) {

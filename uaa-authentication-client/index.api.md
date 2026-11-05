@@ -9,8 +9,7 @@ import { ActionCreator } from '@com.mgmtp.a12.client/typescript-fsa-redux-5-comp
 import { AnyAction } from 'redux';
 import { Dispatch } from 'redux';
 import { HeaderTriggerProps } from '@com.mgmtp.a12.widgets/widgets-core';
-import { JSX } from 'react/jsx-runtime';
-import { JSX as JSX_2 } from 'react';
+import { JSX } from 'react';
 import { Middleware } from 'redux';
 import { PopUpMenuProps } from '@com.mgmtp.a12.widgets/widgets-core';
 import { default as React_2 } from 'react';
@@ -163,7 +162,7 @@ export interface LocalSelfConfigure {
 const loggedIn: ActionCreator<UserLoggedInPayload>;
 
 // @public (undocumented)
-const loggedOut: ActionCreator<void>;
+const loggedOut: ActionCreator<void | UserLoggedOutPayload>;
 
 // @public (undocumented)
 const loggingInLDAP: ActionCreator<UserLoggingInPayload>;
@@ -184,7 +183,7 @@ const loggingOut: ActionCreator<void>;
 const loginFailed: ActionCreator<UserLoginFailedPayload>;
 
 // @public (undocumented)
-export const LoginPage: (loginPageProps: LoginPageProps) => JSX.Element;
+export const LoginPage: (loginPageProps: LoginPageProps) => React_3.JSX.Element;
 
 // @public (undocumented)
 export interface LoginPageProps {
@@ -422,6 +421,7 @@ declare namespace UaaActions {
         logoutRequested,
         logoutIdp,
         loggingOut,
+        UserLoggedOutPayload,
         loggedOut,
         updateUserInfo,
         UserLoginFailedPayload,
@@ -705,17 +705,16 @@ interface UpdateIdTokenPayload {
 }
 
 // @public (undocumented)
-const updateUserInfo: ActionCreator<UaaOidcModifiedUser | UaaUser | UaaExtendedUser | UaaOidcUser>;
+const updateUserInfo: ActionCreator<UaaOidcUser | UaaUser | UaaExtendedUser | UaaOidcModifiedUser>;
 
 // @public
-const user: ConfigurableSelector<UaaOidcModifiedUser | UaaUser | UaaExtendedUser | UaaOidcUser>;
+const user: ConfigurableSelector<UaaUser | UaaExtendedUser | UaaOidcUser | UaaOidcModifiedUser>;
 
 // @public (undocumented)
-export const UserInfoHeader: (props: UserInfoHeaderProps) => JSX_2.Element | null;
+export const UserInfoHeader: (props: UserInfoHeaderProps) => JSX.Element | null;
 
 // @public (undocumented)
 export interface UserInfoHeaderProps {
-    // (undocumented)
     readonly additionalItems?: {
         readonly orientation: "top" | "bottom";
         readonly element: React_3.ReactNode;
@@ -731,6 +730,7 @@ export interface UserInfoHeaderProps {
     readonly loggedInAsLabel?: string;
     // (undocumented)
     readonly logoutButtonLabel?: string;
+    readonly metaElement?: React_3.ReactNode;
     // (undocumented)
     readonly mobileMode?: boolean;
 }
@@ -740,6 +740,11 @@ interface UserLoggedInPayload {
     readonly access_token?: string;
     readonly type: AuthenticationType;
     readonly user: UaaOidcUser | UaaUser | UaaExtendedUser | UaaOidcModifiedUser;
+}
+
+// @public (undocumented)
+interface UserLoggedOutPayload {
+    readonly pendingRedirect?: boolean;
 }
 
 // @public (undocumented)

@@ -32,7 +32,18 @@
 package com.mgmtp.a12.uaa.authorization.exception;
 
 public class InvalidAuthorizationDefinitionException extends RuntimeException {
+
+	private static final String DEFAULT_MESSAGE = "Invalid Authorization Definition files, please check the log.";
+
 	public InvalidAuthorizationDefinitionException() {
-		super("Invalid Authorization Definition files, please check the log.");
+		super(DEFAULT_MESSAGE);
+	}
+
+	public InvalidAuthorizationDefinitionException(String message) {
+		super(message);
+	}
+
+	public InvalidAuthorizationDefinitionException(String message, Throwable cause) {
+		super(message, cause);
 	}
 }

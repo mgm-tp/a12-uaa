@@ -31,8 +31,11 @@
  */
 package com.mgmtp.a12.uaa.authentication.certificate.internal;
 
+import java.security.cert.X509Certificate;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -41,8 +44,11 @@ import org.springframework.security.core.AuthenticationException;
 
 import com.mgmtp.a12.uaa.authentication.certificate.CertificateConverter;
 import com.mgmtp.a12.uaa.authentication.certificate.CertificateValidator;
+import com.mgmtp.a12.uaa.authentication.internal.X509CertificateUtils;
 
 public class CertificateAuthenticationProvider implements AuthenticationProvider {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(CertificateAuthenticationProvider.class);
 
 	private CertificateConverter certificateConverter;
 	private Optional<CertificateValidator> certificateValidator;
@@ -55,12 +61,21 @@ public class CertificateAuthenticationProvider implements AuthenticationProvider
 	@Override
 	public Authentication authenticate(Authentication authentication) throws AuthenticationException {
 		CertificateAuthenticationToken authToken = (CertificateAuthenticationToken) authentication;
+		X509Certificate certificate = authToken.getCertificate();
 
-		if (certificateValidator.isPresent() && !certificateValidator.get().validate(authToken.getCertificate())) {
+		if (certificateValidator.isPresent() && !certificateValidator.get().validate(certificate)) {
+			LOGGER.warn("Validation of certificate failed by the validator [{}]."
+					+ " Certificate subject [{}], issuer [{}], serial number [{}], valid from [{}] until [{}]",
+				certificateValidator.get().getClass().getName(),
+				X509CertificateUtils.subjectOf(certificate),
+				X509CertificateUtils.issuerOf(certificate),
+				X509CertificateUtils.serialNumberOf(certificate),
+				X509CertificateUtils.notBeforeOf(certificate),
+				X509CertificateUtils.notAfterOf(certificate));
 			throw new BadCredentialsException("Validation of certificate failed");
 		}
 
-		return Optional.ofNullable(certificateConverter.convert(authToken.getCertificate()))
+		return Optional.ofNullable(certificateConverter.convert(certificate))
 			.map(userDetails -> new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities()))
 			.orElse(null);
 	}

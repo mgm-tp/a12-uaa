@@ -41,6 +41,7 @@ UAA is built on Spring Security with extended functionality. It simplifies and s
 * *OAUTH2* - Standard OpenIDConnect/OAUTH2 protocol. External IDP is required.
 * *CERTIFICATE* - Both client and server verify each other’s identity using certificates, ensuring two-way authentication.
 * *API_KEY* - Client api key is used for authentication. Validated by Root certificate.
+* *PERSONAL_ACCESS_TOKEN* - A long-lived token a user creates for their own non-interactive clients (CI jobs, scripts, CLIs). Verified against the token storage on every request, so it can be revoked at any time.
 * *Anonymous* - Anonymous access.
 * *Custom* - Open type to be implemented by an Implementor.
 
@@ -316,8 +317,10 @@ include::local.adoc[]
 include::active_directory.adoc[]
 include::saml.adoc[]
 include::oauth2/open_id_connect_oauth2_java.adoc[]
+include::oauth2/oauth_discovery.adoc[]
 include::certificate.adoc[]
 include::apikey.adoc[]
+include::pat.adoc[]
 include::anonymous.adoc[]
 include::uaa_access_token.adoc[]
 include::self-configuration.adoc[]

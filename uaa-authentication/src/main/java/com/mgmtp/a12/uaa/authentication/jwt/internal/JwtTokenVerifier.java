@@ -183,29 +183,36 @@ public class JwtTokenVerifier {
 	}
 
 	private JWTClaimsSet extractClaims(String token) {
+		String step = "parsing the encrypted token";
 		try {
 			// Convert String to JWE object
 			EncryptedJWT encryptedJWT = EncryptedJWT.parse(token);
+			step = "decrypting the token";
 			// Decrypt JWE to get JWT by using secret key
 			encryptedJWT.decrypt(decrypter);
 			if (authenticationProperties.getJwt().getTokenSignature().isEnabled()) {
+				step = "verifying the token signature";
 				SignedJWT parsedJWT = encryptedJWT.getPayload().toSignedJWT();
 				// Verify JWT signature
 				if (!parsedJWT.verify(verifier)) {
-					throw new RuntimeException("Invalid token signature");
+					throw new RuntimeException("Invalid token signature, the token was signed with the algorithm [%s]"
+						.formatted(parsedJWT.getHeader().getAlgorithm()));
 				}
 				// Get Claims for using
 				return parsedJWT.getJWTClaimsSet();
 			}
 			return encryptedJWT.getJWTClaimsSet();
 		} catch (Exception e) {
-			throw new RuntimeException("Unable to extract the token claims", e);
+			throw new RuntimeException("Unable to extract the token claims, the failure happened while [%s] a token of [%d] character(s)"
+				.formatted(step, token == null ? 0 : token.length()), e);
 		}
 	}
 
 	private UserDetails deserializeFromJson(String json) {
 		if (!storeUser) {
-			throw new RuntimeException("No user is stored in the token");
+			throw new IllegalStateException(
+				"No user is stored in the token because storing the user in the token is disabled by the configuration property"
+					+ " [mgmtp.a12.uaa.authentication.jwt.store-user-in-token.enabled]");
 		}
 		UserWrapper userWrapper = deserializeFromJson(json, UserWrapper.class);
 		return userWrapper.getUser();
@@ -215,7 +222,8 @@ public class JwtTokenVerifier {
 		try {
 			return uaaSpringJsonHandler.convertFromJson(json, type);
 		} catch (JacksonException e) {
-			throw new RuntimeException("Unable to deserialize UserDetails from the token", e);
+			throw new RuntimeException("Unable to deserialize [%s] from the token, the deserialized json length is [%d]"
+				.formatted(type.getName(), json == null ? 0 : json.length()), e);
 		}
 	}
 
@@ -290,7 +298,7 @@ public class JwtTokenVerifier {
 			try {
 				decrypter = new DirectDecrypter(secretByteArr);
 			} catch (KeyLengthException e) {
-				LOGGER.error("The secret key length is not compatible." + e.getMessage());
+				LOGGER.error("The secret key length [{}] byte(s) is not compatible, the token decrypter stays unavailable", secretByteArr.length, e);
 			}
 			return new JwtTokenVerifier(storeUser, dataEncoder, userLifetimeSeconds, verifier, decrypter);
 		}
@@ -299,7 +307,7 @@ public class JwtTokenVerifier {
 			try (InputStream inputStream = location.getInputStream()) {
 				return RsaKeyConverters.x509().convert(inputStream);
 			} catch (Exception e) {
-				throw new IllegalArgumentException("Can not read the public key location", e);
+				throw new IllegalArgumentException("Can not read the public key location [%s]".formatted(location.getDescription()), e);
 			}
 		}
 	}

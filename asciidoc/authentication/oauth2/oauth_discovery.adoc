@@ -1,0 +1,311 @@
+////
+SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+Copyright (c) 2012-2026 mgm technology partners GmbH
+Dual License
+This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
+1. Open-Source License – EUPL v1.2
+You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
+2. Commercial License
+Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+
+Please contact a12-license@mgm-tp.com for more information.
+
+You must select and comply with exactly one of the above license options.
+
+Warranty Disclaimer (applies to either option)
+THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
+////
+[[oauth-discovery]]
+=== OAuth Discovery for Third-Party Clients
+
+Standard OAuth discovery lets a generic, pre-unconfigured third-party client - most prominently an
+AI client speaking the link:https://modelcontextprotocol.io[Model Context Protocol] (MCP) - connect
+to a UAA-protected API with only its URL, discover how to authenticate, and obtain a per-user token
+through the platform IDP (Keycloak) using the standard authorization-code flow with PKCE.
+
+Instead of a proprietary self-configuration endpoint, the resource server advertises - in a
+machine-readable, standard way - where and how a caller authenticates:
+
+* On an unauthenticated request it answers `401` with a `WWW-Authenticate: Bearer` challenge that
+carries a `resource_metadata` pointer.
+* It publishes protected-resource metadata at `/.well-known/oauth-protected-resource` naming the
+responsible authorization server(s).
+
+A standards-compliant client follows the pointer to the metadata, then to the authorization server's
+own metadata (OIDC Discovery), signs the user in, and calls the API under that user's identity.
+
+==== Discovery sequence
+
+....
+Client ──(no token)──▶ /api ──▶ 401 WWW-Authenticate: Bearer resource_metadata="…"
+       ──▶ GET /.well-known/oauth-protected-resource
+       ──▶ GET {authorization_server}/.well-known/openid-configuration
+       ──▶ interactive sign-in (Authorization Code + PKCE)
+       ──▶ access token ──▶ /api ──▶ executed as the signed-in user
+....
+
+[[oauth-discovery-configuration]]
+==== Configuration
+
+Discovery is *opt-in and disabled by default*. It applies to an OAUTH2 resource server (see
+<<oauth2-resource-configuration, Oauth2 Resource Server>>).
+
+[source, properties]
+----
+mgmtp.a12.uaa.authentication.types=OAUTH2
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.enabled=true
+----
+
+The advertised metadata is built from the following properties. Only `enabled` is required;
+`authorization-servers` defaults to the issuers already configured on the resource-server tenants.
+
+====
+[source, properties]
+----
+# Resource identifier; overrides the request-derived default.
+# Use an absolute HTTPS URI in production that matches the token audience.
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.resource=https://app.example.com
+
+# Advertised authorization servers. When omitted, derived from the distinct
+# resourceserver.tenants[].jwt.issuer-uri values.
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.authorization-servers=https://keycloak.example.com/realms/{realmName}
+
+# Scopes advertised to clients. Do not advertise `openid` here - it breaks Dynamic Client
+# Registration (see "Context path and project integration").
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.scopes-supported=profile
+
+# Optional label shown in the WWW-Authenticate challenge; omitted when unset
+# (clients ignore it).
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.realm=My API
+----
+====
+
+The authorization server(s) and JWKS come from the resource-server tenant configuration, so a single
+tenant is enough to make discovery fully functional:
+
+====
+[source, properties]
+----
+mgmtp.a12.uaa.authentication.oauth2.resourceserver.tenants[0].jwt.issuer-uri={idpBaseUrl}/realms/{realmName}
+mgmtp.a12.uaa.authentication.oauth2.resourceserver.tenants[0].jwt.jwk-set-uri={idpBaseUrl}/realms/{realmName}/protocol/openid-connect/certs
+mgmtp.a12.uaa.authentication.oauth2.resourceserver.tenants[0].jwt.audiences=https://app.example.com
+----
+
+It is recommended to bind tokens to this resource by configuring `audiences` so a token minted for
+another resource is rejected. When discovery is enabled and a tenant has no `audiences` or
+`issuer-uri`, UAA logs a warning at startup.
+====
+
+[NOTE]
+====
+Spring Security registers the protected-resource metadata filter for every OAuth2 resource server, so at the
+*servlet root* a minimal metadata document is returned even when discovery is disabled - but *without*
+`authorization_servers`, so discovery does not function. "Disabled" therefore means "discovery does
+not work", not "no endpoint exists".
+
+This holds only at the servlet root. Under a non-root context path the endpoint is not reachable until
+the well-known path is secured explicitly - see <<oauth-discovery-context-path, Context path and
+project integration>>.
+====
+
+[[oauth-discovery-context-path]]
+==== Context path and project integration
+
+The protected-resource metadata endpoint lives at the *servlet root*
+(`/.well-known/oauth-protected-resource`), independent of the UAA application context path, because
+`.well-known` URIs are defined relative to the host root. A client builds the metadata URL from the
+host, not from the context path.
+
+[IMPORTANT]
+====
+On a deployment with a non-root context path (for example the A12 project template / Data Services,
+which run UAA under `/api`), the UAA security chain matches only the context path, so a request to the
+host-root `/.well-known/oauth-protected-resource` is not handled and returns `404`. Add the well-known
+path to the secured contexts so the native metadata filter runs:
+
+[source, properties]
+----
+mgmtp.a12.uaa.authentication.secured-contexts=/.well-known/oauth-protected-resource/**
+----
+====
+
+*Audience binding with the project template.* A resource server configured through
+`spring.security.oauth2.resourceserver.jwt.*` (as the A12 project template generates) cannot express
+audience binding. Use the `tenants[]` form shown above and set `tenants[].jwt.audiences` instead.
+
+[WARNING]
+====
+Enabling `audiences` rejects *every* token whose `aud` does not match - including tokens of existing
+first-party clients. The `uaa-spa-client`, for example, carries no audience mapper by default, so
+enabling audience binding locks it out until an *Audience* mapper adding the resource identifier is
+added to that client in Keycloak. Add the mapper to every first-party client before enabling
+`audiences`.
+====
+
+*Dynamic Client Registration audience.* A DCR-registered client inherits only the realm's default
+client scopes and carries no audience mapper, so its tokens lack the resource `aud` and are rejected
+once audience binding is enabled. Add an *Audience* mapper to a realm *default* client scope so every
+DCR client's token includes the resource identifier.
+
+*Dynamic Client Registration scopes.* Only advertise scopes in `scopes-supported` that a DCR client
+may actually register. Do not advertise `openid`: it is an OIDC request scope, not a registerable
+client scope, so a client that performs DCR with it is rejected by Keycloak's "Allowed Client Scopes"
+policy. Clients still add `openid` themselves at sign-in.
+
+*Keycloak in Docker.* When running Keycloak from a container image, *pin* the version (for example
+`KEYCLOAK_VERSION` in the deployment compose) rather than tracking `latest`, so a host that imports the
+realm file gets the same behaviour as the reference setup. For anonymous DCR from containers, add the
+Docker gateway IP to the realm Trusted-Hosts policy so registration requests are accepted.
+
+==== Verifying the setup
+
+With the feature enabled, an unauthenticated request returns the challenge:
+
+[source]
+----
+$ curl -i https://app.example.com/api
+HTTP/1.1 401
+WWW-Authenticate: Bearer resource_metadata="https://app.example.com/.well-known/oauth-protected-resource"
+----
+
+and the metadata names the authorization server:
+
+[source]
+----
+$ curl -s https://app.example.com/.well-known/oauth-protected-resource
+{
+  "resource": "https://app.example.com",
+  "authorization_servers": ["https://keycloak.example.com/realms/{realmName}"],
+  "scopes_supported": ["profile"],
+  "bearer_methods_supported": ["header"]
+}
+----
+
+[WARNING]
+====
+Behind a reverse proxy, configure Spring's `ForwardedHeaderFilter` (or
+`server.forward-headers-strategy`) so the absolute `resource_metadata` URL reflects the external
+scheme and host.
+====
+
+[[oauth-discovery-client-registration]]
+==== Client registration in the IDP
+
+Before the interactive sign-in, the third-party client must be known to Keycloak. Two paths are
+supported (either is sufficient):
+
+* *Administrator-provisioned (static)* - create a public client with PKCE, as for the
+<<local-oauth2-client-public-login, public login client>>. The client must:
++
+--
+. be a *public* client with the *Standard flow* enabled,
+. use *PKCE* with the `S256` code-challenge method,
+. list the client's loopback redirect URIs (e.g. `http://127.0.0.1:*/*`),
+. carry an *Audience* mapper adding the resource identifier (the `oauth-discovery.resource` value)
+to the access-token `aud`.
+--
+
+* *Dynamic Client Registration* -
+Keycloak exposes `+{idpBaseUrl}/realms/{realmName}/clients-registrations/openid-connect+`. Restrict
+it with an initial access token, or, for anonymous registration, with the realm Trusted-Hosts and
+Max-Clients policies.
+
+[NOTE]
+====
+The current MCP authorization specification is moving client registration toward Client-ID Metadata
+Documents (CIMD); Dynamic Client Registration remains supported. Choose the mechanism the deployed
+Keycloak version supports.
+====
+
+[NOTE]
+====
+Interactive MCP clients request `offline_access` on the first connect. Grant the `offline_access` role
+to the users who will connect - it is a standard default role but is not granted to every user
+automatically. Without it, Keycloak refuses the token with "Offline tokens not allowed for the user or
+client" *after* a successful browser sign-in, which looks like a server fault.
+====
+
+[[oauth-discovery-static-client]]
+===== Pointing an MCP client at a pre-registered client
+
+By default many MCP clients perform Dynamic Client Registration on first connect, creating a new IDP
+client (with a generated id) each time. Two consequences follow: unused clients accumulate in the
+IDP, and the auto-registered client carries only minimal scopes/claims - so downstream authorization
+that relies on custom claims (roles, a `nationality` attribute, a specific `aud`) may fail even
+though authentication succeeded.
+
+Where the client supports it, configure a *static, pre-registered `client_id`* instead. The client
+then reuses the administrator-provisioned client (section above) - with its audience mapper and
+scopes - and no longer registers a new one on every connect.
+
+For *Claude Code*, add the server with the `--client-id` flag:
+
+[source, shell]
+----
+claude mcp add --transport http --client-id <keycloak-client-id> <name> <server-url>
+----
+
+The client id is stored in the MCP server configuration (`.claude.json` / `.mcp.json`) under
+`oauth.clientId`; a client secret, if any, is kept in the OS keychain, not in the config file. If the
+client previously authenticated via Dynamic Client Registration, its cached OAuth credentials must be
+cleared before the static client id takes effect:
+
+[source, shell]
+----
+claude mcp logout <name>
+claude mcp login <name>
+----
+
+[NOTE]
+====
+Verify the resulting token carries the expected claims (for example the `aud` matching the discovery
+`resource`) - an empty/minimal token indicates the client is still using Dynamic Client Registration
+rather than the configured `client_id`.
+====
+
+See <<keycloak-setup, Keycloak Setup>> for creating a realm and clients locally.
+
+[[oauth-discovery-production]]
+==== Production considerations
+
+A local demo often relaxes IDP settings to let a third-party client connect with no manual steps.
+Those relaxations must *not* be carried into production.
+
+.Client registration
+* Do *not* enable open anonymous Dynamic Client Registration. Prefer, in order: an
+*administrator-provisioned static client* per deployment; *DCR gated by an initial access token*; or
+*CIMD* where the Keycloak version supports it.
+* Keep the realm's client-registration policies (Trusted Hosts, Max Clients, Allowed Client Scopes,
+Consent Required) in place - they are guardrails, not obstacles.
+
+.Consent
+* Keep *consent required* for third-party clients so the user explicitly authorizes what the client
+receives. Disable it only for trusted first-party clients.
+
+.Offline access
+* Interactive AI/MCP clients typically request `offline_access` to keep a long-lived refresh token
+across restarts. Grant the `offline_access` role deliberately (it is part of the standard default
+role set) rather than broadly, and have a revocation strategy - offline sessions are long-lived.
+
+.Transport and redirect URIs
+* Serve everything over *HTTPS*; the discovery `resource` is an absolute HTTPS URI.
+* Register *exact* redirect URIs. Loopback redirects (`http://127.0.0.1:<port>/...`) are acceptable
+only for native/desktop clients; do not use broad wildcards.
+
+.Token binding
+* Keep *audience binding* enabled: configure an audience mapper on the client and the
+matching `tenants[].jwt.audiences`, so a token minted for another resource is rejected.
+
+[WARNING]
+====
+When testing the browser sign-in, use a private/incognito window. A shared browser may reuse an
+existing IDP SSO session (e.g. an admin console session) and silently authenticate as the wrong
+user - which then fails checks such as offline-token permission for a user that lacks the role.
+====
+
+==== Non-functional notes
+
+* Existing UAA authentication types and configurations are unaffected when discovery is disabled.
+* Issued tokens follow the IDP's lifetime and refresh policies; this path introduces no new
+long-lived bearer secrets.
+* Audience and issuer validation continue to apply as configured on each tenant.

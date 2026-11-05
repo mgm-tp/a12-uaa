@@ -51,6 +51,7 @@ public enum AuthenticationType {
 	API_KEY,
 	ANONYMOUS,
 	UAA_ACCESS_TOKEN,
+	PERSONAL_ACCESS_TOKEN,
 	CUSTOM;
 	
 	public static List<AuthenticationType> fromTypesList(String types) {

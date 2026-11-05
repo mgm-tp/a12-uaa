@@ -49,6 +49,7 @@ import com.mgmtp.a12.uaa.authentication.AuthenticationType;
 import com.mgmtp.a12.uaa.authentication.ConditionalOnAuthentication;
 import com.mgmtp.a12.uaa.authentication.ConditionalOnConfiguration;
 import com.mgmtp.a12.uaa.authentication.internal.AuthenticationTokenLocator;
+import com.mgmtp.a12.uaa.authentication.internal.CacheUtils;
 import com.mgmtp.a12.uaa.authentication.internal.HeaderAuthenticationTokenLocator;
 import com.mgmtp.a12.uaa.authentication.internal.RedirectSupport;
 import com.mgmtp.a12.uaa.authentication.internal.RedirectType;
@@ -103,8 +104,7 @@ class JwtTokenConfig {
 	public JwtTokenStorage createJwtTokenStorage() {
 		JwtTokenStorage storage = new SimpleJwtTokenStorage();
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			storage = new CacheableJwtTokenStorage(storage, cacheManager.get());
+			storage = new CacheableJwtTokenStorage(storage, CacheUtils.requireCacheManager(cacheManager, "cached JWT token storage"));
 			LOGGER.info("Cached JWT token storage created. Don't forget to configure cache region [tokenCache] for replication");
 		}
 		return storage;
@@ -145,8 +145,7 @@ class JwtTokenConfig {
 	public RenewTokenStorage createRenewTokenStorage() {
 		RenewTokenStorage storage = new SimpleRenewTokenStorage();
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			storage = new CacheableRenewTokenStorage(storage, cacheManager.get());
+			storage = new CacheableRenewTokenStorage(storage, CacheUtils.requireCacheManager(cacheManager, "cached renew token storage"));
 			LOGGER.info(
 				"Cached renew token storage created. Don't forget to configure cache region [codeChallengeCache, codeCache, tokenHintCache] for replication");
 		}

@@ -35,6 +35,7 @@ import {
 } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
 import { Button } from "@com.mgmtp.a12.widgets/widgets-core";
 import { LocaleSelect } from "../localization/LocaleSelect.js";
+import { generateNonce } from "../uaa/nonce.js";
 
 function getLoginInfo(): { username: string; password: string } {
   const username = (document.getElementById("username") as HTMLInputElement)
@@ -62,7 +63,7 @@ export const SampleLoginPage = () => {
           primary
           block
           onClick={() => {
-            UaaClient.getOidcClient().login();
+            UaaClient.getOidcClient().login({ nonce: generateNonce() });
           }}
         >
           Oauth2/OpenIdConnect

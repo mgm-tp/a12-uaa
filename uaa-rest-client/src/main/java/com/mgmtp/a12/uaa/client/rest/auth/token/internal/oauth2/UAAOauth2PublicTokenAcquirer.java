@@ -80,6 +80,7 @@ public class UAAOauth2PublicTokenAcquirer extends UAALoginPageTokenAcquirer {
 	private static final String VALUE_CODE = "code";
 	private static final String VALUE_OPENID = "openid";
 	private static final String VALUE_S256 = "S256";
+	private static final String CHALLENGE_DIGEST_ALGORITHM = "SHA-256";
 	private static final String PARAM_ID_TOKEN_HINT = "id_token_hint";
 
 	public UAAOauth2PublicTokenAcquirer(UAARestClientProperties clientConfiguration, AuthorizationDataStore authorizationDataStore,
@@ -195,13 +196,16 @@ public class UAAOauth2PublicTokenAcquirer extends UAALoginPageTokenAcquirer {
 	private String generateChallenge(String verifier) {
 		byte[] bytes = verifier.getBytes(StandardCharsets.US_ASCII);
 		try {
-			MessageDigest md = MessageDigest.getInstance("SHA-256");
+			MessageDigest md = MessageDigest.getInstance(CHALLENGE_DIGEST_ALGORITHM);
 			md.update(bytes, 0, bytes.length);
 			byte[] digest = md.digest();
 			String challenge = org.apache.commons.codec.binary.Base64.encodeBase64URLSafeString(digest);
 			return challenge;
 		} catch (NoSuchAlgorithmException e) {
-			throw new RuntimeException("Unable to generate OAUTH2 challenge", e);
+			throw new IllegalStateException(
+				"Unable to generate OAUTH2 challenge with the digest algorithm [%s] and the challenge method [%s] for the client id [%s]"
+					.formatted(CHALLENGE_DIGEST_ALGORITHM, VALUE_S256, getOauth2PublicProperties().getClientId()),
+				e);
 		}
 	}
 

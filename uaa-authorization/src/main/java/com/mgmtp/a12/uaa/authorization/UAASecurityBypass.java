@@ -109,7 +109,8 @@ public class UAASecurityBypass {
 		try {
 			return getSecurityDisabledField().getBoolean(null);
 		} catch (IllegalArgumentException | IllegalAccessException e) {
-			throw new RuntimeException("Unable to get status of security bypass", e);
+			throw new IllegalStateException("Unable to get status of security bypass by reading the field [%s] of [%s]"
+				.formatted(PROPERTY_SECURITY_BYPASS, UAAPolicyDecisionPoint.class.getName()), e);
 		}
 	}
 
@@ -130,7 +131,8 @@ public class UAASecurityBypass {
 			modifySecurityDisabledFlag(true);
 			callback.executeWithoutSecurityCheck();
 		} catch (final Exception e) {
-			throw new RuntimeException("Security free callback failed", e);
+			throw new IllegalStateException("Security free callback [%s] failed"
+				.formatted(callback == null ? null : callback.getClass().getName()), e);
 		} finally {
 			modifySecurityDisabledFlag(false);
 			SecurityContextHolder.clearContext();
@@ -150,7 +152,8 @@ public class UAASecurityBypass {
 		try {
 			field.setBoolean(null, value);
 		} catch (IllegalArgumentException | IllegalAccessException e) {
-			throw new RuntimeException("Unable to change security bypass", e);
+			throw new IllegalStateException("Unable to change security bypass, the field [%s] of [%s] could not be set to [%s]"
+				.formatted(PROPERTY_SECURITY_BYPASS, UAAPolicyDecisionPoint.class.getName(), value), e);
 		}
 	}
 

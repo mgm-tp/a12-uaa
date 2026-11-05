@@ -56,7 +56,8 @@ public enum ExpressionType {
 	public static ExpressionType fromValue(String value) {
 		ExpressionType constant = CONSTANTS.get(value);
 		if (constant == null) {
-			throw new IllegalArgumentException(value);
+			throw new IllegalArgumentException("The value [%s] is not a known expression type, the accepted values are %s"
+				.formatted(value, CONSTANTS.keySet()));
 		} else {
 			return constant;
 		}

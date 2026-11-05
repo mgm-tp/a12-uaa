@@ -238,7 +238,7 @@ public class JwtTokenGenerator {
 			try {
 				encrypter = new DirectEncrypter(secretBytes);
 			} catch (KeyLengthException e) {
-				LOGGER.error("The secret key length is not compatible." + e.getMessage());
+				LOGGER.error("The secret key length [{}] byte(s) is not compatible, the token encrypter stays unavailable", secretBytes.length, e);
 			}
 			return new JwtTokenGenerator(expirationSeconds, storeUser, dataEncoder, jwtHeader, jweHeader, signer, encrypter);
 		}
@@ -247,7 +247,7 @@ public class JwtTokenGenerator {
 			try (InputStream inputStream = location.getInputStream()) {
 				return RsaKeyConverters.pkcs8().convert(inputStream);
 			} catch (Exception e) {
-				throw new IllegalArgumentException("Can not read the private key location", e);
+				throw new IllegalArgumentException("Can not read the private key location [%s]".formatted(location.getDescription()), e);
 			}
 		}
 	}

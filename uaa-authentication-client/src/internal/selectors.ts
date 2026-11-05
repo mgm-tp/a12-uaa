@@ -76,6 +76,17 @@ function justReturn<T>(x: T): T {
 }
 
 /**
+ * Every selector below extracts inside the input selector built by
+ * `createSliceSelector` and uses `justReturn` as result function. That is
+ * intentional - the memoisation we want is on the state argument - but it
+ * trips reselect's development-only identity function check.
+ * @internal
+ */
+const identityResultOptions = {
+	devModeChecks: { identityFunctionCheck: "never" }
+} as const;
+
+/**
  * @param slice
  * @internal
  */
@@ -149,7 +160,8 @@ export const state = injectWithConfig(
 			isUaaSlice,
 			slice => slice?.state ?? AuthenticationState.NOT_AUTHENTICATED
 		),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<AuthenticationState>
 );
 
@@ -159,7 +171,8 @@ export const state = injectWithConfig(
 export const user = injectWithConfig(
 	Reselect.createSelector(
 		createSliceSelector("uaa", isLogged, slice => slice.user),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<UaaUser | UaaOidcUser | UaaExtendedUser | UaaOidcModifiedUser>
 );
 
@@ -177,7 +190,8 @@ export const username = injectWithConfig(
 			}
 			return "";
 		}),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<string | undefined>
 );
 
@@ -198,7 +212,8 @@ const extractRoles = (user: UaaUser | UaaOidcUser) => {
 export const roles = injectWithConfig(
 	Reselect.createSelector(
 		createSliceSelector("uaa", isLogged, slice => extractRoles(slice.user)),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<Role[] | undefined>
 );
 
@@ -223,7 +238,8 @@ export const accessRights = injectWithConfig(
 				return true;
 			});
 		}),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<AccessRight[] | undefined>
 );
 
@@ -238,7 +254,8 @@ export const error = injectWithConfig(
 			}
 			return undefined;
 		}),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<string | undefined>
 );
 
@@ -252,7 +269,8 @@ export const authenticationType = injectWithConfig(
 			isUaaSlice,
 			slice => slice?.authenticationType ?? undefined
 		),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<AuthenticationType | undefined>
 );
 
@@ -271,7 +289,8 @@ export const accessToken = injectWithConfig(
 			}
 			return "";
 		}),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<string>
 );
 
@@ -298,6 +317,7 @@ export const tokenType = injectWithConfig(
 			}
 			return "";
 		}),
-		justReturn
+		justReturn,
+		identityResultOptions
 	) as Selector<string>
 );

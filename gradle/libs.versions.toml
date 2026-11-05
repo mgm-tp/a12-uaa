@@ -1,12 +1,13 @@
 [versions]
-jackson = "3.2.1"
-jacksonDatatype = "2.22.1"
+jackson = "3.2.4"
+jacksonDatatype = "2.22.4"
 jacksonAnnotation = "2.22"
-spring = "7.0.8"
-springSecurity = "7.1.0"
+spring = "7.0.9"
+springSecurity = "7.1.1"
 #force json-smart version since it used range version. Will be deleted in the future
 jsonSmart = "2.4.10"
-springBoot = "4.1.0"
+springBoot = "4.1.1"
+springAi = "2.0.1"
 opensamlSecurityExt = "4.2.1"
 springLdapCore = "4.0.1"
 servletApi = "6.1.0"
@@ -29,7 +30,7 @@ slf = "2.0.13"
 xmlUnit = "2.9.1"
 javers = "7.7.0"
 aspects = "1.9.21.1"
-a12Kernel ="31.1.1"
+a12Kernel ="31.3.1"
 cacheAPI = "1.1.1"
 ehcache = "3.10.8"
 h2 = "2.2.224"
@@ -37,7 +38,7 @@ jmockData = "4.3.0"
 postgre = "42.7.3"
 httpclient5 = "5.4.3"
 commonsLogging = "1.3.1"
-a12ServerConnector = "9.0.3"
+a12ServerConnector = "9.0.4"
 htmlUnit = "4.0.0"
 nimbus = "9.37.4"
 persistenceApi= "3.1.0"
@@ -45,9 +46,9 @@ jsonSchemaValidator = "3.0.0"
 openRewriteBom = "3.13.0"
 assertj = "3.25.3"
 reflections = "0.10.2"
+keycloakAdmin = "26.0.12"
 
 # Plugins version
-okhttp = "4.12.0"
 
 [libraries]
 jacksonAnnotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jacksonAnnotation" }
@@ -62,6 +63,7 @@ springSecurityConfig = { module = "org.springframework.security:spring-security-
 springSecurityCore = { module = "org.springframework.security:spring-security-core", version.ref = "springSecurity" }
 springStarterOauth2Cl = {module = "org.springframework.boot:spring-boot-starter-oauth2-client", version.ref = "springBoot"}
 springStarterOauth2RS = {module = "org.springframework.boot:spring-boot-starter-oauth2-resource-server", version.ref = "springBoot"}
+springAiStarterMcpServerWebmvc = { module = "org.springframework.ai:spring-ai-starter-mcp-server-webmvc", version.ref = "springAi" }
 springSecurityOauth2Rs = { module = "org.springframework.security:spring-security-oauth2-resource-server", version.ref = "springSecurity" }
 springSecurityOauth2Client = { module = "org.springframework.security:spring-security-oauth2-client", version.ref = "springSecurity" }
 #force json-smart version since it used range version. Will be deleted in the future
@@ -132,12 +134,12 @@ h2 = { module = "com.h2database:h2", version.ref="h2" }
 jmockData = { module = "com.github.jsonzou:jmockdata", version.ref="jmockData" }
 postgreSql = { module = "org.postgresql:postgresql", version.ref = "postgre" }
 httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "httpclient5" }
+keycloakAdminClient = { module = "org.keycloak:keycloak-admin-client", version.ref = "keycloakAdmin" }
 commonsLogging = { module = "commons-logging:commons-logging", version.ref="commonsLogging" }
 serverConnector = { module = "com.mgmtp.a12.utils:utils-rest-server-connector", version.ref="a12ServerConnector" }
 serverConnectorAutoconfig = { module = "com.mgmtp.a12.utils:utils-rest-server-connector-spring-boot-autoconfigure", version.ref="a12ServerConnector" }
 htmlUnit = { module = "org.htmlunit:htmlunit", version.ref="htmlUnit" }
 jsonSchemaValidator = { module = 'com.networknt:json-schema-validator', version.ref = 'jsonSchemaValidator' }
-okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 openRewriteBom = { module = "org.openrewrite.recipe:rewrite-recipe-bom", version.ref = "openRewriteBom" }
 assertjCore = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 reflections = { module = "org.reflections:reflections", version.ref = "reflections" }

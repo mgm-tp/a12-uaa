@@ -95,6 +95,9 @@ export const UserInfoHeader = (
 						<Item
 							text={userInfo.displayName}
 							secondaryText={props.loggedInAsLabel}
+							// the element of the application shares the row with the user, at its right end - the item stays
+							// readonly, so an interactive element has to bring its own handler
+							meta={props.metaElement}
 							readonly
 							flipped
 						/>
@@ -157,10 +160,20 @@ export interface UserInfoHeaderProps {
 	readonly logoutButtonLabel?: string;
 	readonly loggedInAsLabel?: string;
 	readonly mobileMode?: boolean;
+	/**
+	 * Entries added to the user menu as rows of their own, `top` above the signed-in-as line and `bottom` below the
+	 * logout button. An element that belongs beside the user rather than under them goes into
+	 * {@link UserInfoHeaderProps.metaElement} instead.
+	 */
 	readonly additionalItems?: {
 		readonly orientation: "top" | "bottom";
 		readonly element: React.ReactNode;
 	}[];
+	/**
+	 * Element placed at the right end of the signed-in-as line, sharing the row with the user - a settings button, for
+	 * example. It adds no row of its own, which is what keeps the menu short.
+	 */
+	readonly metaElement?: React.ReactNode;
 	readonly additionalStyles?: {
 		readonly popUpMenu?: PopUpMenuProps;
 		readonly headerTrigger?: HeaderTriggerProps;

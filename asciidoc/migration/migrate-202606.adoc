@@ -17,13 +17,26 @@ THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPR
 ////
 === 2026.06
 
+==== 10.1.0
+
+*New: OAuth Discovery for third-party clients.*
+A UAA-protected OAUTH2 resource server can now advertise, in a standards-compliant way, how a generic
+third-party client (for example an MCP/AI client) authenticates: a `WWW-Authenticate: Bearer`
+challenge with a `resource_metadata` pointer and protected-resource metadata at
+`/.well-known/oauth-protected-resource` naming the authorization server(s). The feature is
+*opt-in and disabled by default*; existing authentication behaviour is unchanged when it is off. See
+<<oauth-discovery, OAuth Discovery for Third-Party Clients>> for configuration and deployment.
+
+On the Spring Security 7 baseline the protected-resource metadata endpoint is provided natively by the
+framework (the metadata filter is registered for every OAuth2 resource server); when discovery is
+enabled UAA configures that metadata (authorization servers and scopes) and adds the `resource_metadata`
+challenge to the 401 response, keeping the existing unauthorized body.
+
+No breaking changes in 10.1.0.
+
 ==== 10.0.1
 
 No breaking changes in 10.0.1.
-
-==== 10.0.0
-
-No breaking changes in 10.0.0.
 
 ==== Java Migration
 

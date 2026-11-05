@@ -20,6 +20,9 @@ tasks.register('aggregateTypedoc', Copy) {
 	group = 'documentation'
 	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 	from project.project(':uaa-authentication-client').tasks.matching { Task task -> task.name == 'typedoc' && task.enabled }
+	from(project.project(':uaa-authentication-pat-ui').tasks.matching { Task task -> task.name == 'typedoc' && task.enabled }) {
+		into 'uaa-authentication-pat-ui'
+	}
 	into "${project.getBuildDir()}/docs/assets/typedoc"
 }
 

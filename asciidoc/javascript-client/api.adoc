@@ -185,7 +185,13 @@ a|
 | *_UAA/LOGGING_OUT_*
 
 |loggedOut
-|
+a|
+[source,javascript]
+----
+{
+ pendingRedirect?: boolean;
+}
+----
 | *_UAA/LOGGED_OUT_*
 
 |loginFailed

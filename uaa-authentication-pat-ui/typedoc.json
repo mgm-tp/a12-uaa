@@ -1,0 +1,9 @@
+{
+	"name": "UAA Authentication PAT UI",
+	"entryPoints": ["./src"],
+	"excludeExternals": true,
+	"excludeInternal": false,
+	"entryPointStrategy": "expand",
+	"out": "build/docs/typedoc",
+	"theme": "default"
+}

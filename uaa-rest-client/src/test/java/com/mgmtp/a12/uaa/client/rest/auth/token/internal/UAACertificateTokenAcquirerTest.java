@@ -79,7 +79,8 @@ public class UAACertificateTokenAcquirerTest {
 
 		RuntimeException runtimeException = Assertions.assertThrows(RuntimeException.class, () -> uaaCertificateTokenAcquirer.acquireToken());
 
-		Assertions.assertEquals("Cannot get the key store", runtimeException.getMessage());
+		Assertions.assertEquals("Cannot get the key store from the configured resource [%s] for the token type [null]".formatted(KEY_STORE_PATH_NOT_FOUND),
+			runtimeException.getMessage());
 	}
 
 }

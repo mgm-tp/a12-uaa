@@ -75,6 +75,7 @@ import com.mgmtp.a12.uaa.authentication.AuthenticationProperties.SamlProperties;
 import com.mgmtp.a12.uaa.authentication.AuthenticationType;
 import com.mgmtp.a12.uaa.authentication.ConditionalOnAuthentication;
 import com.mgmtp.a12.uaa.authentication.internal.AuthenticationTokenLocator;
+import com.mgmtp.a12.uaa.authentication.internal.CacheUtils;
 import com.mgmtp.a12.uaa.authentication.internal.ClassNameUtils;
 import com.mgmtp.a12.uaa.authentication.internal.RedirectSupport;
 import com.mgmtp.a12.uaa.authentication.internal.RedirectType;
@@ -279,9 +280,8 @@ public class SamlSecurityConfigurer extends UAASecurityConfigurer<SamlSecurityCo
 		AuthorizationCodeStorage storage = new AuthorizationCodeStorage() {
 		};
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(
-				() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			storage = new CacheableAuthorizationCodeStorageImpl(storage, cacheManager.get());
+			storage = new CacheableAuthorizationCodeStorageImpl(storage,
+				CacheUtils.requireCacheManager(cacheManager, "cached SAML authorization code storage"));
 		}
 		return storage;
 	}
@@ -316,9 +316,8 @@ public class SamlSecurityConfigurer extends UAASecurityConfigurer<SamlSecurityCo
 	public UaaSaml2LogoutRequestRepository createLogoutRequestRepository() {
 		UaaSaml2LogoutRequestRepository repository = new SimpleSamlLogoutRequestRepository(jwtTokenLocator, jwtTokenVerifier);
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(
-				() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			repository = new CacheableSamlLogoutRequestRepository(repository, cacheManager.get());
+			repository = new CacheableSamlLogoutRequestRepository(repository,
+				CacheUtils.requireCacheManager(cacheManager, "cached SAML logout request repository"));
 		}
 		return repository;
 	}
@@ -333,9 +332,8 @@ public class SamlSecurityConfigurer extends UAASecurityConfigurer<SamlSecurityCo
 		UAASaml2AuthenticationRequestRepository repository = new UAASaml2AuthenticationRequestRepository() {
 		};
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(
-				() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			repository = new CacheableSamlAuthenticationRequestRepository(repository, cacheManager.get());
+			repository = new CacheableSamlAuthenticationRequestRepository(repository,
+				CacheUtils.requireCacheManager(cacheManager, "cached SAML authentication request repository"));
 		}
 		return repository;
 	}
@@ -345,9 +343,8 @@ public class SamlSecurityConfigurer extends UAASecurityConfigurer<SamlSecurityCo
 		SamlJwtTokenStorage storage = new SamlJwtTokenStorage() {
 		};
 		if (authenticationProperties.getCachedTokenStorage().isEnabled()) {
-			cacheManager.orElseThrow(
-				() -> new RuntimeException("No cache manager is defined. Please enable spring caching."));
-			storage = new CacheableSamlJwtTokenStorageImpl(storage, cacheManager.get());
+			storage = new CacheableSamlJwtTokenStorageImpl(storage,
+				CacheUtils.requireCacheManager(cacheManager, "cached SAML JWT token storage"));
 		}
 		return storage;
 	}

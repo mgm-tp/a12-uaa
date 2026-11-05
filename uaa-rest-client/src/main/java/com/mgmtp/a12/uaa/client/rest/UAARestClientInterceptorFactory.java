@@ -107,7 +107,8 @@ public final class UAARestClientInterceptorFactory {
 				cacheInterceptor = new CacheInterceptor(cacheService);
 			}
 		} catch (IOException e) {
-			throw new RuntimeException("Unable to load data store", e);
+			throw new IllegalStateException("Unable to load data store [%s] configured for the authentication type [%s]"
+				.formatted(configuration.getAuthorizationDataStore(), configuration.getAuthenticationType()), e);
 		}
 		return new UAARestClientAuthorizationConfig(authorizationInterceptor, cacheInterceptor, cacheService);
 	}
@@ -185,7 +186,8 @@ public final class UAARestClientInterceptorFactory {
 				try {
 					return config.getAuthorizationDataStore().getFile().toPath();
 				} catch (Exception e) {
-					throw new RuntimeException("Unable to load data store", e);
+					throw new IllegalStateException("Unable to load data store, the file of the configured resource [%s] is not accessible"
+						.formatted(config.getAuthorizationDataStore()), e);
 				}
 			})
 			.map(path -> new PersistingAuthorizationDataStore(path, tokenRefresher, tokenValidator));

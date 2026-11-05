@@ -64,7 +64,7 @@ public class UAAInterceptorsConfiguration {
 	private void createInterceptors() {
 		CacheManager restClientCacheManager = null;
 		if (uaaRestClientAutoconfigProperties.getRest().getCache().isEnabled()) {
-			restClientCacheManager = cacheManager.orElseThrow(() -> new RuntimeException("Configure spring caching infrastructure please."));
+			restClientCacheManager = CacheManagerSupport.requireCacheManager(cacheManager);
 		}
 		CacheNameMapper[] cacheMappers = createCacheMappers();
 		authorizationSetup =

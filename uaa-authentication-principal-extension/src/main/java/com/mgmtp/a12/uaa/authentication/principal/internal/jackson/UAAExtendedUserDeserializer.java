@@ -64,27 +64,33 @@ public class UAAExtendedUserDeserializer extends ValueDeserializer<AbstractExten
 			rc = ctxt;
 		}
 		JsonNode jsonNode = rc.readTree(p);
-		Set<? extends Role> authorities =
-			rc.readValue(
-				jsonNode.get("authorities").traverse(rc),
-				new TypeReference<Set<Role>>() {
-				});
-		Object extendedData = rc.readValue(jsonNode.get("extendedPrincipalData").traverse(rc), Object.class);
+		JsonNode authoritiesNode = readJsonNode(jsonNode, "authorities");
+		Set<? extends Role> authorities = authoritiesNode.isMissingNode()
+			? Set.of()
+			: rc.readValue(authoritiesNode.traverse(rc), new TypeReference<Set<Role>>() {
+			});
+		JsonNode extendedDataNode = readJsonNode(jsonNode, "extendedPrincipalData");
+		Object extendedData = extendedDataNode.isMissingNode()
+			? null
+			: rc.readValue(extendedDataNode.traverse(rc), Object.class);
 		JsonNode password = readJsonNode(jsonNode, "password");
 		AbstractExtendedPrincipal<?> userObject =
-			userFactory.createPrincipal(readJsonNode(jsonNode, "username").asText(), password.asText(), authorities, extendedData);
+			userFactory.createPrincipal(readJsonNode(jsonNode, "username").asString(), password.asString(), authorities, extendedData);
 		return populateObject(userObject, jsonNode, rc);
 	}
 
 	private AbstractExtendedPrincipal<?> populateObject(AbstractExtendedPrincipal<?> user, JsonNode jsonNode, ObjectReadContext rc) {
 		PropertyDescriptor[] propertyDescriptors = PropertyUtils.getPropertyDescriptors(user);
 		Arrays.stream(propertyDescriptors)
+			.filter(descriptor -> PropertyUtils.isWriteable(user, descriptor.getName()))
 			.forEach(descriptor -> {
+				JsonNode valueNode = readJsonNode(jsonNode, descriptor.getName());
+				if (valueNode.isMissingNode()) {
+					return;
+				}
 				try {
-					Object convertValue = rc.readValue(jsonNode.get(descriptor.getName()).traverse(rc), descriptor.getPropertyType());
-					if (PropertyUtils.isWriteable(user, descriptor.getName())) {
-						PropertyUtils.setSimpleProperty(user, descriptor.getName(), convertValue);
-					}
+					Object convertValue = rc.readValue(valueNode.traverse(rc), descriptor.getPropertyType());
+					PropertyUtils.setSimpleProperty(user, descriptor.getName(), convertValue);
 				} catch (Exception e) {
 					LOGGER.warn("Unable to set user property [{}]", descriptor.getName());
 				}

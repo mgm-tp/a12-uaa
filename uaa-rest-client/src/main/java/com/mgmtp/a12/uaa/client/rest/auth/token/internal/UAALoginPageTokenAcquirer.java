@@ -75,7 +75,10 @@ public abstract class UAALoginPageTokenAcquirer extends UAAHttpTokenAcquirer {
 	protected Page handleIDPLoginPage(WebClient webClient, Page loginResponsePage, Request loginRequest) throws IOException {
 		SsoProperties ssoProperties = getSsoProperties();
 		if (ssoProperties == null) {
-			throw new RuntimeException("The ssoConfiguration is null then can not process the idp login page");
+			throw new IllegalStateException(("The ssoConfiguration is null then can not process the idp login page."
+				+ " Configure the sso configuration (username xpath, password xpath, login button xpath) of the authentication type [%s]"
+				+ " under [mgmtp.a12.uaa.authentication.client.rest.authentication-configuration]")
+					.formatted(uaaRestClientProperties.getAuthenticationType()));
 		}
 
 		HtmlInput username = getElement(loginResponsePage, ssoProperties.getUsernameXpath());

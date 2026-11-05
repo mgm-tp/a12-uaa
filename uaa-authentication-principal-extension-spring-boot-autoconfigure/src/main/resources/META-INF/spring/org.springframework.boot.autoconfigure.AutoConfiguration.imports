@@ -5,3 +5,4 @@ com.mgmtp.a12.uaa.authentication.principal.autoconfigure.Oauth2UserAutoConfigura
 com.mgmtp.a12.uaa.authentication.principal.autoconfigure.SamlUserAutoConfiguration
 com.mgmtp.a12.uaa.authentication.principal.autoconfigure.CertificateAutoConfiguration
 com.mgmtp.a12.uaa.authentication.principal.autoconfigure.APIKeyAutoConfiguration
+com.mgmtp.a12.uaa.authentication.principal.autoconfigure.PatAutoConfiguration

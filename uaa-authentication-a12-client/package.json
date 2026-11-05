@@ -34,19 +34,19 @@
     "redux": "^5.0.1"
   },
   "dependencies": {
-    "@com.mgmtp.a12.uaa/uaa-authentication-client": "10.0.0"
+    "@com.mgmtp.a12.uaa/uaa-authentication-client": "10.1.0"
   },
   "devDependencies": {
-    "@com.mgmtp.a12.base/base-model-api": "30.0.2",
-    "@com.mgmtp.a12.client/client-core": "^17.0.0",
-    "@com.mgmtp.a12.dataservices/dataservices-access": "^39.0.1",
-    "@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "31.1.1",
-    "@com.mgmtp.a12.kernel/kernel-md-facade": "31.1.1",
+    "@com.mgmtp.a12.base/base-model-api": "30.1.1",
+    "@com.mgmtp.a12.client/client-core": "17.1.0",
+    "@com.mgmtp.a12.dataservices/dataservices-access": "39.1.0",
+    "@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "31.3.1",
+    "@com.mgmtp.a12.kernel/kernel-md-facade": "31.3.1",
     "@com.mgmtp.a12.utils/utils-collections": "7.0.1",
-    "@com.mgmtp.a12.utils/utils-connector": "9.0.3",
-    "@com.mgmtp.a12.utils/utils-localization": "8.0.2",
-    "@com.mgmtp.a12.utils/utils-localization-react": "8.0.2",
-    "@com.mgmtp.a12.utils/utils-logging": "7.0.2",
+    "@com.mgmtp.a12.utils/utils-connector": "9.0.4",
+    "@com.mgmtp.a12.utils/utils-localization": "8.1.0",
+    "@com.mgmtp.a12.utils/utils-localization-react": "8.1.0",
+    "@com.mgmtp.a12.utils/utils-logging": "7.1.0",
     "@com.mgmtp.a12.widgets/widgets-core": "39.0.3",
     "@types/react": "^19.0.0",
     "jsdom": "^24.0.0",
@@ -67,5 +67,5 @@
     "THIRD_PARTY_NOTICES",
     "licenses"
   ],
-  "version": "10.0.0-SNAPSHOT"
+  "version": "10.1.0"
 }

@@ -421,3 +421,8 @@ public class ProjectUsage {
 It makes no sense to instantiate the rest client again.
 Once the `UAARestClientFactory` is created it's recommended to keep the reference for application lifetime.
 ====
+
+[TIP]
+====
+The HTTP timeouts of the underlying HTTP client are configured on `UAARestClientProperties` as well, see <<rest-client-http-timeouts>>.
+====

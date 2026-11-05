@@ -70,9 +70,14 @@ public class AuthorizationDefinitionAdapter extends AuthorizationDefinition {
 			templatesField.set(this, repositoryPoliciesAdapter.stream()
 				.map(RepositoryPolicyAdapter::toRepositoryPolicy)
 				.collect(Collectors.toCollection(LinkedHashSet::new)));
+		} catch (InvalidAuthorizationDefinitionException e) {
+			// Raised by RepositoryPolicyAdapter and already names the offending policy templates.
+			throw e;
 		} catch (Exception e) {
-			LOGGER.error(e.getMessage());
-			throw new InvalidAuthorizationDefinitionException();
+			String message = "Unable to populate the field [%s] of [%s] from the [%d] configured repository policy/policies. Definition description [%s]"
+				.formatted(REPOSITORY_POLICIES_FIELD, AuthorizationDefinition.class.getName(), repositoryPoliciesAdapter.size(), getDescription());
+			LOGGER.error(message, e);
+			throw new InvalidAuthorizationDefinitionException(message, e);
 		}
 	}
 }

@@ -88,8 +88,7 @@ public class InfrastructureConfiguration {
 			.withMessageConverters(messageConverters.orElse(null));
 
 		if (uaaRestClientAutoconfigProperties.getRest().getCache().isEnabled()) {
-			uaaRestClientFactoryBuilder.withCacheManager(
-				cacheManager.orElseThrow(() -> new RuntimeException("Configure spring caching infrastructure please.")));
+			uaaRestClientFactoryBuilder.withCacheManager(CacheManagerSupport.requireCacheManager(cacheManager));
 		}
 		uaaRestClientFactory = uaaRestClientFactoryBuilder.buildWithInjectedBeans();
 	}

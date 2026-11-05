@@ -31,18 +31,23 @@
  */
 package com.mgmtp.a12.uaa.authentication.oauth2.internal;
 
+import java.util.List;
 import java.util.Optional;
 
 import jakarta.inject.Inject;
 
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.core.env.Environment;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.introspection.OpaqueTokenIntrospector;
 
+import com.mgmtp.a12.uaa.authentication.AuthenticationProperties;
 import com.mgmtp.a12.uaa.authentication.AuthenticationType;
 import com.mgmtp.a12.uaa.authentication.ConditionalOnAuthentication;
 import com.mgmtp.a12.uaa.authentication.ConditionalOnOpaqueToken;
@@ -62,13 +67,42 @@ public class Oauth2SecurityConfigurer extends UAASecurityConfigurer<Oauth2Securi
 	@Inject
 	private Optional<OpaqueTokenIntrospector> introspector;
 
+	@Inject
+	private AuthenticationProperties authenticationProperties;
+
+	@Inject
+	private Environment environment;
+
 	@Override
 	public void configureHttpSecurity(HttpSecurity http) throws Exception {
-		http.oauth2ResourceServer(oauth2ResourceServer -> oauth2ResourceServer.jwt(jwt -> {
-			jwt.jwtAuthenticationConverter(authenticationConverter());
-		}));
+		AuthenticationProperties.Oauth2Properties.OauthDiscovery discovery =
+			authenticationProperties.getOauth2().getOauthDiscovery();
+		http.oauth2ResourceServer(oauth2ResourceServer -> {
+			oauth2ResourceServer.jwt(jwt -> jwt.jwtAuthenticationConverter(authenticationConverter()));
+			if (discovery.isEnabled()) {
+				// Add authorization servers and scopes to Spring Security's native protected-resource metadata.
+				oauth2ResourceServer.protectedResourceMetadata(metadata ->
+					metadata.protectedResourceMetadataCustomizer(builder -> {
+						if (StringUtils.isNotBlank(discovery.getResource())) {
+							builder.resource(discovery.getResource());
+						}
+						List<String> authorizationServers = OauthDiscoverySupport.resolveAuthorizationServers(
+							authenticationProperties, springIssuerUri());
+						if (!authorizationServers.isEmpty()) {
+							builder.authorizationServers(servers -> servers.addAll(authorizationServers));
+						}
+						if (CollectionUtils.isNotEmpty(discovery.getScopesSupported())) {
+							builder.scopes(scopes -> scopes.addAll(discovery.getScopesSupported()));
+						}
+					}));
+			}
+		});
 		LOGGER.info("OAUTH2: Using Oauth2ClaimsExtractor: [{}]", ClassNameUtils.resolveShortClassName(oauth2ClaimsExtractor));
 		LOGGER.info("OAUTH2: Using Oauth2GrantedAuthorityConverter: [{}]", ClassNameUtils.resolveShortClassNameFromObject(grantedAuthorityConverter));
+	}
+
+	private String springIssuerUri() {
+		return environment.getProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri");
 	}
 
 	@Bean

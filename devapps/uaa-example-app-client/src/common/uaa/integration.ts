@@ -38,6 +38,7 @@ import {
 } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
 import { LoggerFactory } from "@com.mgmtp.a12.utils/utils-logging";
 import { DEVAPPS_CONFIGURATION } from "../uaaConfiguration.js";
+import { generateNonce } from "./nonce.js";
 
 /*
  This file is used for login with Oauth2 authentication type only - Template project and TMT use the same code
@@ -77,8 +78,8 @@ export async function uaaIntegration(
       uaaOidcClient.initConnector();
       await uaaOidcClient.processLoginCallback();
     } catch {
-      // Restart the login process
-      uaaOidcClient.login();
+      // Restart the login process with a fresh nonce
+      uaaOidcClient.login({ nonce: generateNonce() });
     } finally {
       // Remove keycloak params from the url
       const baseUrl = `${appURL.origin}${appURL.pathname}`;
@@ -93,7 +94,7 @@ export async function uaaIntegration(
       authenticatedState === AuthenticationState.NOT_AUTHENTICATED;
 
     if (isNotAuthenticated) {
-      uaaOidcClient.login();
+      uaaOidcClient.login({ nonce: generateNonce() });
     }
   }
 }

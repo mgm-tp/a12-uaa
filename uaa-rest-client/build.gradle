@@ -29,7 +29,6 @@ dependencies {
     api libs.jacksonJsr310
     api libs.jacksonParameterNames
     api libs.inject
-    api libs.okhttp
     implementation libs.servletApi
     
     testImplementation libs.bundles.springTest

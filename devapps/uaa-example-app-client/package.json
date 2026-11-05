@@ -20,13 +20,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@com.mgmtp.a12.client/client-core": "^17.0.0-rc.1",
+    "@com.mgmtp.a12.client/client-core": "17.1.0",
     "@com.mgmtp.a12.uaa/uaa-authentication-a12-client": "*",
     "@com.mgmtp.a12.uaa/uaa-authentication-client": "*",
-    "@com.mgmtp.a12.utils/utils-connector": "9.0.3",
-    "@com.mgmtp.a12.utils/utils-localization": "8.0.2",
-    "@com.mgmtp.a12.utils/utils-localization-react": "8.0.2",
-    "@com.mgmtp.a12.utils/utils-logging": "7.0.2",
+    "@com.mgmtp.a12.uaa/uaa-authentication-pat-ui": "*",
+    "@com.mgmtp.a12.utils/utils-connector": "9.0.4",
+    "@com.mgmtp.a12.utils/utils-localization": "8.1.0",
+    "@com.mgmtp.a12.utils/utils-localization-react": "8.1.0",
+    "@com.mgmtp.a12.utils/utils-logging": "7.1.0",
     "@com.mgmtp.a12.widgets/widgets-core": "39.0.3",
     "react": "^19.2.6",
     "react-dnd": "^16.0.1",
@@ -63,5 +64,5 @@
       "last 1 safari version"
     ]
   },
-  "version": "10.0.0-SNAPSHOT"
+  "version": "10.1.0-SNAPSHOT"
 }

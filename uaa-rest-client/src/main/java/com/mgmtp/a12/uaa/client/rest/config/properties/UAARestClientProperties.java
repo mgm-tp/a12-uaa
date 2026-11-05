@@ -71,6 +71,7 @@ public class UAARestClientProperties {
 	@NotNullForAuthenticationType(authenticationTypes = { AuthenticationType.API_KEY }, message = "Missing api_key resource")
 	private String apiKeyResource;
 	private CacheConfiguration cache = new CacheConfiguration();
+	private TimeoutProperties timeout = new TimeoutProperties();
 
 	public UAARestClientProperties() {
 		super();
@@ -170,6 +171,17 @@ public class UAARestClientProperties {
 		this.cache = cache;
 	}
 
+	/**
+	 * @return the HTTP timeouts applied to the HTTP client created by the REST client, never {@code null}
+	 */
+	public TimeoutProperties getTimeout() {
+		return timeout;
+	}
+
+	public void setTimeout(TimeoutProperties timeout) {
+		this.timeout = timeout == null ? new TimeoutProperties() : timeout;
+	}
+
 	@Override
 	public String toString() {
 		return "UaaRestClientProperties{" +
@@ -183,6 +195,7 @@ public class UAARestClientProperties {
 			", delegatedModeConfiguration=" + delegatedModeConfiguration +
 			", apiKeyResource=" + apiKeyResource +
 			", cache='" + cache + '\'' +
+			", timeout=" + timeout +
 			'}';
 	}
 

@@ -19,6 +19,14 @@ dependencies {
     testImplementation libs.bundles.springTest
 }
 
+// Drop the slf4j-log4j12 binding (which also pulls slf4j-reload4j) from the test classpath so
+// logback-classic from spring-boot-starter-logging is the single, deterministic SLF4J provider.
+// A per-dependency exclude cannot remove slf4j-log4j12 here because it is a direct member of the
+// springTest bundle, so the exclude is applied at the configuration level.
+configurations.testImplementation {
+    exclude group: 'org.slf4j', module: 'slf4j-log4j12'
+}
+
 description = 'UAA:: Authentication:: Principal Extension'
 
 

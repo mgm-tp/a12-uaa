@@ -71,8 +71,10 @@ public class RepositoryPolicyAdapter extends RepositoryPolicy {
 				(tem instanceof Map) ? new Gson().toJson(tem, Map.class) : tem.toString()
 			).collect(Collectors.toCollection(LinkedHashSet::new)));
 		} catch (Exception e) {
-			LOGGER.error(e.getMessage());
-			throw new InvalidAuthorizationDefinitionException();
+			String message = "Unable to populate the field [%s] of [%s] from the [%d] configured template(s) %s"
+				.formatted(TEMPLATES_FIELD, RepositoryPolicy.class.getName(), templatesAdapter.size(), templatesAdapter);
+			LOGGER.error(message, e);
+			throw new InvalidAuthorizationDefinitionException(message, e);
 		}
 		return this;
 	}

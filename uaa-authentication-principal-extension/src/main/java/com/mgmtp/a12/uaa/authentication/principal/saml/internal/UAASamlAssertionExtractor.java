@@ -32,12 +32,19 @@
 package com.mgmtp.a12.uaa.authentication.principal.saml.internal;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.inject.Inject;
 
 import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.NameID;
 import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.core.Subject;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.saml2.provider.service.authentication.OpenSaml5AuthenticationProvider.ResponseToken;
@@ -47,10 +54,13 @@ import org.springframework.util.CollectionUtils;
 import com.mgmtp.a12.uaa.authentication.principal.AbstractExtendedPrincipal;
 import com.mgmtp.a12.uaa.authentication.principal.PrincipalProcessor;
 import com.mgmtp.a12.uaa.authentication.saml.SamlAssertionExtractor;
+import com.mgmtp.a12.uaa.authentication.saml.SamlAssertionUtils;
 import com.mgmtp.a12.uaa.authentication.saml.SamlGrantedAuthorityConverter;
 import com.mgmtp.a12.uaa.authentication.saml.SamlPrincipal;
 
 public class UAASamlAssertionExtractor implements SamlAssertionExtractor {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(UAASamlAssertionExtractor.class);
 
 	@Inject
 	private SamlGrantedAuthorityConverter authoritiesConverter;
@@ -70,7 +80,12 @@ public class UAASamlAssertionExtractor implements SamlAssertionExtractor {
 
 		Optional<String> userName = AssertionUtils.findAttribute(response, userNameProperty);
 
-		String user = userName.orElseThrow(() -> new UsernameNotFoundException("Missing USERID in SAML response. Please create a respective mapper"));
+		String user = userName.orElseThrow(() -> {
+			LOGGER.warn("Missing the configured user name attribute [{}] in the SAML response with id [{}] from the issuer [{}]"
+				+ " for the subject NameID [{}]. The assertion carries the attribute(s) {}",
+				userNameProperty, response.getID(), issuerOf(response), nameIdOf(assertion), attributeNamesOf(assertion));
+			return new UsernameNotFoundException("Missing USERID in SAML response. Please create a respective mapper");
+		});
 		Collection<GrantedAuthority> authorities = authoritiesConverter.convert(assertion);
 		AbstractExtendedPrincipal<?> principal = principalProcessor.createPrincipal(user, authorities, response);
 		principal.setRelayingPartyRegistration(samlResponse.getToken().getRelyingPartyRegistration().getRegistrationId());
@@ -78,6 +93,24 @@ public class UAASamlAssertionExtractor implements SamlAssertionExtractor {
 		Assert.isInstanceOf(SamlPrincipal.class, principal,
 			"For SAML authentication the user object must implement the [SamlPrincipal] not only [UserDetails]. Please add the type to the user object");
 		return  (SamlPrincipal) principal;
+	}
+
+	private static String issuerOf(Response response) {
+		return Optional.ofNullable(response.getIssuer())
+			.map(Issuer::getValue)
+			.orElse(null);
+	}
+
+	private static String nameIdOf(Assertion assertion) {
+		return Optional.ofNullable(assertion)
+			.map(Assertion::getSubject)
+			.map(Subject::getNameID)
+			.map(NameID::getValue)
+			.orElse(null);
+	}
+
+	private static Set<String> attributeNamesOf(Assertion assertion) {
+		return assertion == null ? Collections.emptySet() : SamlAssertionUtils.getAssertionAttributes(assertion).keySet();
 	}
 
 }

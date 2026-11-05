@@ -43,6 +43,8 @@ import org.htmlunit.Page;
 import org.htmlunit.WebClient;
 import org.htmlunit.WebRequest;
 import org.htmlunit.util.NameValuePair;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.mgmtp.a12.uaa.client.rest.auth.AuthorizationDataStore;
@@ -60,10 +62,12 @@ import com.mgmtp.a12.uaa.client.rest.config.properties.UAARestClientProperties;
 import tools.jackson.databind.ObjectMapper;
 
 public class UAAJwtSamlTokenAcquirer extends UAALoginPageTokenAcquirer {
+	private static final Logger LOGGER = LoggerFactory.getLogger(UAAJwtSamlTokenAcquirer.class);
 	private static final String EXCHANGE_AUTHORIZATION_CODE_TO_TOKEN_PARAM = "exchangeAuthorizationCodeToToken";
 	private static final String EXCHANGE_TOKEN_RELATIVE_URL = "uaa-authentication/exchangeAuthorizationCodeToToken";
 	private static final String EXCHANGE_TOKEN_AUTHORIZE_RELATIVE_URL = "uaa-authentication/exchangeAuthorizationCodeToToken/authorize";
 	private static final String EXCHANGE_TOKEN_AUTHORIZE_BODY = "{\"code_challenge\":\"%s\", \"state\":\"%s\"}";
+	private static final int STATE_LOG_PREFIX_LENGTH = 8;
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	public UAAJwtSamlTokenAcquirer(UAARestClientProperties clientConfiguration, AuthorizationDataStore authorizationDataStore, TokenRefresher tokenRefresher) {
@@ -104,7 +108,9 @@ public class UAAJwtSamlTokenAcquirer extends UAALoginPageTokenAcquirer {
 			AuthorizeData authorizeData = mapper.readValue(authorizedPage.getWebResponse().getContentAsString(), AuthorizeData.class);
 
 			if (!state.equals(authorizeData.getState())) {
-				throw new RuntimeException("state is different!");
+				LOGGER.warn("The state returned by [{}] does not match the state sent with the authorize request. Sent [{}] but received [{}]",
+					exchangeTokenAuthorize, abbreviateState(state), abbreviateState(authorizeData.getState()));
+				throw new IllegalStateException("The state of the authorization code exchange response does not match the state of the request");
 			}
 
 			URL exchangeTokenByAuthorizationUrl = new URL(getFullUrlWithUaaBasePrefix(EXCHANGE_TOKEN_RELATIVE_URL));
@@ -125,6 +131,13 @@ public class UAAJwtSamlTokenAcquirer extends UAALoginPageTokenAcquirer {
 	protected LogoutConfig getLogoutConfig() {
 		UAARestClientAuthenticationProperties uaaRestClientAuthenticationProperties = uaaRestClientProperties.getAuthenticationConfiguration();
 		return new LogoutConfig(uaaRestClientAuthenticationProperties.getSaml().getLogoutRelative().getUrl(), HttpMethod.POST);
+	}
+
+	private static String abbreviateState(String state) {
+		if (state == null) {
+			return null;
+		}
+		return state.length() <= STATE_LOG_PREFIX_LENGTH ? state : state.substring(0, STATE_LOG_PREFIX_LENGTH) + "...";
 	}
 
 	private boolean isExchangeAuthorizationCodeRedirectUrl(URL url) {

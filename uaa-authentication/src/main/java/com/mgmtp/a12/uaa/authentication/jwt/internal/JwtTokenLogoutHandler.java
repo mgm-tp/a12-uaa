@@ -61,20 +61,24 @@ public class JwtTokenLogoutHandler implements LogoutHandler {
 	@Override
 	public void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
 		String token = locateToken(request, response);
-		storeToken(token);
+		storeToken(token, authentication);
 		redirectSupport.addCookies(request, response);
 	}
 
-	private void storeToken(String token) {
+	private void storeToken(String token, Authentication authentication) {
 		tokenStorage.storeToken(token);
-		LOGGER.info("JWT token invalidated due to logout [{}].", token);
-
+		LOGGER.info("JWT token invalidated due to logout of [{}] in the token storage [{}].",
+			authentication == null ? null : authentication.getName(), tokenStorage.getClass().getName());
 	}
 
 	private String locateToken(HttpServletRequest request, HttpServletResponse response) {
 		return tokenLocator
 			.locateToken(request)
-			.orElseThrow(() -> new AccessDeniedException("No JWT token found in the request or SAML storage"));
+			.orElseThrow(() -> {
+				LOGGER.warn("No JWT token found by the token locator [{}] for the logout request [{} {}]",
+					tokenLocator.getClass().getName(), request.getMethod(), request.getRequestURI());
+				return new AccessDeniedException("No JWT token found in the request or SAML storage");
+			});
 	}
 
 }

@@ -146,7 +146,8 @@ public class RedirectSupport {
 				Assert.notNull(redirectUrlValidator, "Please specify configuration for Redirect URL validation");
 				if (!redirectUrlValidator.matcher(url).matches()) {
 					LOGGER.error("Unable to validate redirect url [{}] with validation pattern [{}]", url, redirectUrlValidator.pattern());
-					throw new RuntimeException("Unable to validate redirect URL");
+					throw new IllegalArgumentException(
+						"Unable to validate redirect URL, it does not match the configured redirect URL validation pattern.");
 				}
 			});
 		return redirectUrl;

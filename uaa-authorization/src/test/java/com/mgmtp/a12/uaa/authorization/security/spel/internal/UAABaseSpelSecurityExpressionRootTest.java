@@ -53,9 +53,12 @@ public class UAABaseSpelSecurityExpressionRootTest {
 
 	@Test
 	void checkIsResourceNameThrowExeptionWithResourceIsNull() {
-		Exception exception = Assertions.assertThrows(Exception.class, () -> uaaBaseSpelSecurityExpressionRoot.isResourceName(null, null));
-		Assertions.assertEquals(RuntimeException.class, exception.getClass());
-		Assertions.assertEquals("No resource object", exception.getMessage());
+		Exception exception = Assertions.assertThrows(Exception.class,
+			() -> uaaBaseSpelSecurityExpressionRoot.isResourceName(null, String.class.getName()));
+		Assertions.assertEquals(IllegalArgumentException.class, exception.getClass());
+		Assertions.assertEquals(
+			"No resource object was passed to the [isResourceName] expression which checks the resource against the expected type [java.lang.String]",
+			exception.getMessage());
 	}
 
 	@Test

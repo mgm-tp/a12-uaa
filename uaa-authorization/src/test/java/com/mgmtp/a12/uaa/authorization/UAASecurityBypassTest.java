@@ -109,7 +109,7 @@ public class UAASecurityBypassTest {
 	void checkRunWithSecurityBypassThrowExceptionFailed() {
 		UAASecurityBypass uaaSecurityBypass = new UAASecurityBypass(false);
 		Exception exception = Assertions.assertThrows(Exception.class, () -> uaaSecurityBypass.runWithSecurityBypass(null));
-		Assertions.assertEquals("Security free callback failed", exception.getMessage());
+		Assertions.assertEquals("Security free callback [null] failed", exception.getMessage());
 	}
 
 	@Test

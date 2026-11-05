@@ -82,6 +82,9 @@ public class UAARestClientPropertiesResolver {
 				oauth2ClientType,
 				uaaRestClientProperties.getApiKeyResource(),
 				uaaRestClientProperties.getAuthorizationHeaderName());
+
+			// the self configuration of the server does not know about the HTTP timeouts, they stay a local configuration
+			finalRestClientProperties.setTimeout(uaaRestClientProperties.getTimeout());
 		}
 
 		return finalRestClientProperties;

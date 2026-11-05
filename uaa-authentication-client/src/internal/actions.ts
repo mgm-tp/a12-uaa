@@ -102,7 +102,17 @@ export const loggedIn = factory<UserLoggedInPayload>("LOGGED_IN");
 export const logoutRequested = factory("LOGOUT_REQUESTED");
 export const logoutIdp = factory("LOGOUT_IDP");
 export const loggingOut = factory("LOGGING_OUT");
-export const loggedOut = factory("LOGGED_OUT");
+export interface UserLoggedOutPayload {
+	/**
+	 * Whether the logout triggers a redirect away from the application, for
+	 * example to the identity provider. If set, the authentication state is kept
+	 * until the browser navigates away, so that no login page is rendered in the
+	 * meantime.
+	 */
+	readonly pendingRedirect?: boolean;
+}
+
+export const loggedOut = factory<UserLoggedOutPayload | void>("LOGGED_OUT");
 export const updateUserInfo = factory<
 	UaaOidcUser | UaaUser | UaaExtendedUser | UaaOidcModifiedUser
 >("UPDATE_USER_INFO");

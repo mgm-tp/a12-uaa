@@ -6,6 +6,7 @@
 	"workspaces": [
 		"uaa-authentication-client",
 		"uaa-authentication-a12-client",
+		"uaa-authentication-pat-ui",
 		"uaa-authentication-client-codemod",
 		"uaa-authorization-language-server",
 		"uaa-regression-tests",
@@ -27,8 +28,8 @@
 		"@com.mgmtp.a12.devtools/eslint-config": "^3.1.2",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.1.1",
 		"@com.mgmtp.a12.devtools/tsconfig": "^2.0.1",
-		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "31.1.1",
-		"@com.mgmtp.a12.kernel/kernel-md-facade": "31.1.1",
+		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "31.3.1",
+		"@com.mgmtp.a12.kernel/kernel-md-facade": "31.3.1",
 		"@com.mgmtp.a12.utils/utils-collections": "7.0.1",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"@eslint/compat": "^1.2.4",

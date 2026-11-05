@@ -246,8 +246,15 @@ export class TokenManagement {
 				return isSuccess;
 			})
 			.then(async () => {
-				const currentUserResponse = await this.requestCurrentUser();
-				reduxStore.dispatch(UaaActions.updateUserInfo(currentUserResponse));
+				try {
+					const currentUserResponse = await this.requestCurrentUser();
+					reduxStore.dispatch(UaaActions.updateUserInfo(currentUserResponse));
+				} catch (err) {
+					logger.warn(
+						"Request for currentUser failed - keeping the last known user info.",
+						err
+					);
+				}
 			})
 			.catch(err => {
 				if (isNotAuthorizedError(err)) {

@@ -72,7 +72,9 @@ public class UAAAPIKeyTokenAcquirerTest {
 		uaaAPIKeyTokenAcquirer = new UAACertificateTokenAcquirer(uaaRestClientConfiguration.getApiKeyResource(), TokenType.API_KEY);
 		RuntimeException runtimeException = Assertions.assertThrows(RuntimeException.class, () -> uaaAPIKeyTokenAcquirer.acquireToken());
 
-		Assertions.assertEquals("Cannot get the key store", runtimeException.getMessage());
+		Assertions.assertEquals(
+			"Cannot get the key store from the configured resource [%s] for the token type [%s]".formatted(API_KEY_RESOURCE_NOT_FOUND, TokenType.API_KEY),
+			runtimeException.getMessage());
 	}
 
 }

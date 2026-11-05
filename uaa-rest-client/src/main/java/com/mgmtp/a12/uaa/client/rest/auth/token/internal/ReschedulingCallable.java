@@ -166,15 +166,16 @@ public class ReschedulingCallable implements Callable<AuthorizationData>, Schedu
 		} catch (Exception e) {
 			retryAttempt++;
 			if (retryAttempt <= maximumRetries) {
-				LOGGER.error("Unable to refresh token, counterRetry=%s.".formatted(retryAttempt), e);
+				LOGGER.error("Unable to refresh the token, retry [{}] of [{}]", retryAttempt, maximumRetries, e);
 				return callWithRetry(retryAttempt);
-			} else {
-				if (authorizationDataStore != null) {
-					authorizationDataStore.setAuthorizationData(null);
-				}
 			}
+			if (authorizationDataStore != null) {
+				authorizationDataStore.setAuthorizationData(null);
+			}
+			LOGGER.error("Unable to refresh the token after [{}] attempt(s), the stored authorization data is cleared", retryAttempt, e);
+			throw new IllegalStateException("Unable to refresh the token after [%d] attempt(s), the token renewal interval is [%s] second(s)"
+				.formatted(retryAttempt, tokenRenewInSeconds), e);
 		}
-		throw new IllegalStateException("Unable to refresh the token");
 	}
 
 	private ScheduledFuture<AuthorizationData> obtainCurrentFuture() {

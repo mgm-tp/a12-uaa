@@ -98,31 +98,37 @@ public abstract class UAAHttpTokenAcquirer implements TokenAcquirer {
 
 	@Override
 	public AuthorizationData acquireToken() {
+		String loginUrl = null;
 		try (WebClient webClient = createWebClient()) {
 			Request loginRequest = createLoginRequest();
-			LOGGER.info("Logging to server by URL [{}]", loginRequest.getRequest().getUrl().toExternalForm());
+			loginUrl = loginRequest.getRequest().getUrl().toExternalForm();
+			LOGGER.info("Logging to server by URL [{}]", loginUrl);
 			Page loginResponse = acquireTokenResponse(webClient, loginRequest);
 			AuthorizationData authorizationData = extractAuthorizationData(loginResponse);
 			RefreshTokenScheduler.scheduleTokenRenewal(tokenRefresher, authorizationDataStore, authorizationData.getTokenRenewInSeconds(), MAXIMUM_RETRIES);
 			return authorizationData;
 		} catch (FailingHttpStatusCodeException | IOException e) {
-			throw new RuntimeException("Unable to login", e);
+			throw new IllegalStateException("Unable to login at the URL [%s] with the authentication type [%s]"
+				.formatted(loginUrl, uaaRestClientProperties.getAuthenticationType()), e);
 		}
 	}
 
 	@Override
 	public void releaseToken(AuthorizationData authorizationData, HttpHeaders headers) {
 
+		String logoutUrl = null;
 		try (WebClient webClient = createWebClient()) {
 			LogoutConfig logoutConfig = getLogoutConfig();
 			if (logoutConfig == null) {
 				return;
 			}
 			Request logoutRequest = createLogoutRequest(authorizationData);
-			LOGGER.info("Logout to server by URL [{}]", logoutRequest.getRequest().getUrl());
+			logoutUrl = String.valueOf(logoutRequest.getRequest().getUrl());
+			LOGGER.info("Logout to server by URL [{}]", logoutUrl);
 			webClient.getPage(logoutRequest.getRequest());
 		} catch (FailingHttpStatusCodeException | IOException e) {
-			throw new RuntimeException("Unable to logout", e);
+			throw new IllegalStateException("Unable to logout at the URL [%s] with the authentication type [%s]"
+				.formatted(logoutUrl, uaaRestClientProperties.getAuthenticationType()), e);
 		}
 
 	}

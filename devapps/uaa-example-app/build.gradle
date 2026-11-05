@@ -25,6 +25,9 @@ dependencies {
     api project(':uaa-authorization-a12-extension')
     api project(':uaa-authorization-introspector')
     api project(':uaa-authentication-spring-boot-autoconfigure')
+    api project(':uaa-authentication-pat-management')
+    // on the classpath in every profile; its auto-configuration only activates once pat.keycloak.auth-server-url is set
+    api project(':uaa-authentication-pat-keycloak')
     api project(':uaa-authentication-principal-extension-spring-boot-autoconfigure')
     api project(':uaa-authentication-principal-extension')
     api project(':uaa-authentication-backend-spring-boot-autoconfigure')

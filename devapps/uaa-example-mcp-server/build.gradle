@@ -1,0 +1,31 @@
+plugins {
+	id 'org.springframework.boot'
+    id 'java-library'
+}
+
+ext {
+    DEFAULT_JVM_ARGS = ["-Djava.net.preferIPv6Addresses=true"]
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding 'UTF-8'
+    options.compilerArgs.add("-parameters")
+}
+
+tasks.withType(Test) {
+    useJUnitPlatform()
+}
+
+dependencies {
+	api project(':uaa-authentication-spring-boot-autoconfigure')
+	api libs.springBootStarterWeb
+	api libs.springAiStarterMcpServerWebmvc
+
+	testImplementation libs.bundles.springTest
+}
+
+description = 'UAA:: Example:: MCP Server'
+
+springBoot {
+	mainClass = 'com.mgmtp.a12.uaa.example.mcp.Application'
+}
