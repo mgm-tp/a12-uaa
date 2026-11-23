@@ -44,3 +44,16 @@ const { store, Component, initialActions } = createA12ApplicationSetup(
 );
 ----
 
+[IMPORTANT]
+====
+Compose `withUaa` *before* `withDataServicesConfiguration` (and, more generally, before any feature whose initial action uses the server connector). UAA sets up the server connector, so a feature placed before `withUaa` runs while the connector does not yet exist and fails to reach the server.
+
+[source,javascript]
+----
+combineFeatures(
+  withUaa,                       // sets up the server connector
+  withDataServicesConfiguration, // uses the server connector
+);
+----
+====
+

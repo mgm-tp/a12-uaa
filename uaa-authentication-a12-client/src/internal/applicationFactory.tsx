@@ -8,7 +8,7 @@
  * This source file is part of the mgm A12 Platform and available under
  * a choice of two different licenses:
  *
- * 1. Open-Source License – EUPL v1.2
+ * 1. Open-Source License - EUPL v1.2
  *    You may redistribute and/or modify this file under the terms of the
  *    European Union Public License, version 1.2 - see https://eupl.eu/.
  *
@@ -23,7 +23,7 @@
  *
  * Warranty Disclaimer (applies to either option)
  * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
+ * THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND,
  * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
  * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
  * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
@@ -38,6 +38,7 @@ import {
 	type RequireFeatures,
 	addAdditionalMiddlewares,
 	addApplicationBusyTriggers,
+	addInitialAction,
 	addWrapper,
 	combineFeatures,
 	setConfigured,
@@ -49,7 +50,8 @@ import {
 	UaaActions,
 	UaaMiddlewares,
 	UaaProvider,
-	UaaReducer
+	UaaReducer,
+	bootstrapUaaAuthentication
 } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
 
 // ============================================================================
@@ -114,6 +116,17 @@ const addUaaMiddlewares = <T extends ApplicationWithUaaConfig>(cfg: T) =>
 const addUaaReducers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
 	withReducerMap<T>({ uaa: UaaReducer })(cfg);
 
+// Runs the UAA setup (connector, sagas, restore) as an initial action, i.e.
+// before the first render. Initial actions run in registration order, and
+// withUaa is composed first, so the connector exists by the time a later
+// feature like withDataServicesConfiguration needs it.
+const addUaaInitialAction = <T extends ApplicationWithUaaConfig>(cfg: T) => {
+	const clientConfigure = cfg.uaa?.configuration;
+	return addInitialAction<T>(store =>
+		bootstrapUaaAuthentication(store, clientConfigure)
+	)(cfg);
+};
+
 const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 	const clientConfigure = cfg.uaa?.configuration;
 
@@ -136,14 +149,13 @@ const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 // ============================================================================
 
 /**
- * Adds UAA authentication to an A12 composable application.
+ * Adds UAA authentication to an A12 composable application: the reducer,
+ * middlewares, busy/reset triggers, the UaaProvider wrapper, and the setup
+ * that creates the server connector before the first render.
  *
- * This composable function sets up:
- * - **Authentication state management** - Redux reducer for user, tokens, and auth state
- * - **Middlewares** - Token refresh, session management, auth flow coordination
- * - **Busy indicators** - Shows loading during login (Local, LDAP, OIDC, SAML)
- * - **Reset triggers** - Clears app state on logout
- * - **UaaProvider** - Wraps the application with UaaProvider for UAA client initialization
+ * Compose `withUaa` before `withDataServicesConfiguration` (and any other
+ * feature whose initial action uses the server connector): UAA creates the
+ * connector, so a feature placed before it would run while it does not exist yet.
  *
  * @example
  * ```typescript
@@ -151,6 +163,7 @@ const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
  *   combineFeatures(
  *     withModel(appModel),
  *     withUaa,
+ *     withDataServicesConfiguration,
  *   )({ uaa: { configuration: uaaClientConfig } })
  * );
  * ```
@@ -160,6 +173,7 @@ export const withUaa = <T extends ApplicationWithUaaConfig>(
 ): ApplicationWithConfiguredFeature<T, "uaa"> =>
 	setConfigured<T, "uaa">("uaa")(
 		combineFeatures(
+			addUaaInitialAction,
 			addUaaBusyTriggers,
 			addUaaResetTriggers,
 			addUaaMiddlewares,

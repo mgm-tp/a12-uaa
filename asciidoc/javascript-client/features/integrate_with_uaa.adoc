@@ -200,6 +200,30 @@ UaaClient.init(uaaClientConfigure);
 </UaaProvider>
 ----
 
+[IMPORTANT]
+====
+If any startup code needs the server connector before the first render - for example
+other application initial actions, or a feature that reads the DataServices
+`monitored-properties` endpoint - call `bootstrapUaaAuthentication(store, clientConfigure)`
+before `render()` and pass only the `store` prop to `UaaProvider`. The bootstrap creates
+the connector and restores the authentication state before rendering; `UaaProvider` then
+reuses it and makes no network call on mount.
+
+[source,javascript]
+----
+bootstrapUaaAuthentication(reduxStore, uaaClientConfiguration).then(() => {
+    root.render(
+        <UaaProvider store={reduxStore}>
+            <App />
+        </UaaProvider>
+    );
+});
+----
+
+This also keeps the ordering requirement explicit: the connector must be created before
+any initial action that uses it.
+====
+
 ===== How to use after setup
 
 ====== LOCAL

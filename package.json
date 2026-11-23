@@ -1,13 +1,15 @@
 {
 	"dependencies": {
-		"@com.mgmtp.a12.base/base-model-api": "29.3.2",
-		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "30.8.6",
-		"@com.mgmtp.a12.kernel/kernel-md-facade": "30.8.6",
-		"@com.mgmtp.a12.utils/utils-connector": "8.2.4",
-		"@com.mgmtp.a12.utils/utils-localization": "7.2.1",
-		"@com.mgmtp.a12.utils/utils-localization-react": "7.2.1",
-		"@com.mgmtp.a12.utils/utils-logging": "6.2.1",
-		"@com.mgmtp.a12.widgets/widgets-core": "38.3.6"
+		"@com.mgmtp.a12.base/base-model-api": "29.3.3",
+		"@com.mgmtp.a12.client/client-core": "16.3.0",
+		"@com.mgmtp.a12.dataservices/dataservices-access": "38.4.6",
+		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "30.8.7",
+		"@com.mgmtp.a12.kernel/kernel-md-facade": "30.8.7",
+		"@com.mgmtp.a12.utils/utils-connector": "8.2.5",
+		"@com.mgmtp.a12.utils/utils-localization": "7.2.2",
+		"@com.mgmtp.a12.utils/utils-localization-react": "7.2.2",
+		"@com.mgmtp.a12.utils/utils-logging": "6.2.2",
+		"@com.mgmtp.a12.widgets/widgets-core": "38.3.7"
 	},
 	"name": "@com.mgmtp.a12.uaa/uaa-monorepo",
 	"private": true,
@@ -36,7 +38,7 @@
 	"devDependencies": {
 		"@com.mgmtp.a12.devtools/tsconfig": "^1.1.0",
 		"@com.mgmtp.a12.devtools/eslint-config": "^3.1.0",
-		"@com.mgmtp.a12.utils/utils-connector": "8.2.4",
+		"@com.mgmtp.a12.utils/utils-connector": "8.2.5",
 		"@com.mgmtp.a12.devtools/prettier-config": "^1.1.0",
 		"@cyclonedx/cyclonedx-npm": "^4.1.2",
 		"ajv": "^8.17.1",
@@ -56,14 +58,16 @@
 		"node": ">=22"
 	},
 	"overrides": {
-		"@com.mgmtp.a12.base/base-model-api": "29.3.2",
-		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "30.8.6",
-		"@com.mgmtp.a12.kernel/kernel-md-facade": "30.8.6",
-		"@com.mgmtp.a12.utils/utils-connector": "8.2.4",
-		"@com.mgmtp.a12.utils/utils-localization": "7.2.1",
-		"@com.mgmtp.a12.utils/utils-localization-react": "7.2.1",
-		"@com.mgmtp.a12.utils/utils-logging": "6.2.1",
-		"@com.mgmtp.a12.widgets/widgets-core": "38.3.6",
+		"@com.mgmtp.a12.base/base-model-api": "29.3.3",
+		"@com.mgmtp.a12.client/client-core": "16.3.0",
+		"@com.mgmtp.a12.dataservices/dataservices-access": "38.4.6",
+		"@com.mgmtp.a12.kernel/kernel-core-runtime-api-ts": "30.8.7",
+		"@com.mgmtp.a12.kernel/kernel-md-facade": "30.8.7",
+		"@com.mgmtp.a12.utils/utils-connector": "8.2.5",
+		"@com.mgmtp.a12.utils/utils-localization": "7.2.2",
+		"@com.mgmtp.a12.utils/utils-localization-react": "7.2.2",
+		"@com.mgmtp.a12.utils/utils-logging": "6.2.2",
+		"@com.mgmtp.a12.widgets/widgets-core": "38.3.7",
 		"react-redux": {"react":"^19"}
 	}
 }

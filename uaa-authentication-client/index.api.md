@@ -121,6 +121,9 @@ class AuthorizationHeaderFilter implements RequestFilter {
 }
 
 // @public
+export const bootstrapUaaAuthentication: (store: Store<unknown>, clientConfigure?: UaaClientConfiguration) => Promise<void>;
+
+// @public
 const error: ConfigurableSelector<string | undefined>;
 
 // @public (undocumented)
@@ -172,7 +175,7 @@ const loggingInLDAP: ActionCreator<UserLoggingInPayload>;
 const loggingInLocal: ActionCreator<UserLoggingInPayload>;
 
 // @public (undocumented)
-const loggingInOIDC: ActionCreator<SigninPopupArgs | SigninRedirectArgs | undefined>;
+const loggingInOIDC: ActionCreator<void | SigninPopupArgs | SigninRedirectArgs>;
 
 // @public (undocumented)
 const loggingInSAML: ActionCreator<void>;

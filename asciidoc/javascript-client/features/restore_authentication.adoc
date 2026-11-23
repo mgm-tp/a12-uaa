@@ -63,6 +63,35 @@ const uaaClientConfigure: UaaClientConfiguration =
 );
 
 ----
+
+- Automatically before the first render using `bootstrapUaaAuthentication(store, clientConfigure)`
+
+Call it before `render()` to restore the authentication state once, before the application
+renders. `UaaProvider` reuses the same bootstrap for that store, so it does not restore
+again and makes no network call on mount. Pass only the `store` prop to `UaaProvider` in
+this case.
+
+Example before render:
+
+[source,javascript]
+----
+// Setting a client configuration.
+const uaaClientConfigure: UaaClientConfiguration =
+{
+    serverURL: `{your_server_url}`,
+    serverConfigureUrl: `{your_server_configure_url}`,
+    automaticallyLogin: true,
+}
+
+bootstrapUaaAuthentication(reduxStore, uaaClientConfigure).then(() => {
+    root.render(
+        <UaaProvider store={reduxStore}>
+            .........
+        </UaaProvider>
+    );
+});
+
+----
 [WARNING]
 ====
 Do not use both methods simultaneously, as it may result in errors.
