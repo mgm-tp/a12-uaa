@@ -8,6 +8,7 @@
 	"references": [
 		{ "path": "../../uaa-authentication-client" },
 		{ "path": "../../uaa-authentication-a12-client" },
-		{ "path": "../../uaa-authentication-pat-ui" }
+		{ "path": "../../uaa-authentication-pat-ui" },
+		{ "path": "../../uaa-profile-client" }
 	]
 }

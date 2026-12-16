@@ -2,11 +2,11 @@
 jackson = "3.2.4"
 jacksonDatatype = "2.22.4"
 jacksonAnnotation = "2.22"
-spring = "7.0.9"
-springSecurity = "7.1.1"
+spring = "7.0.10"
+springSecurity = "7.1.2"
 #force json-smart version since it used range version. Will be deleted in the future
 jsonSmart = "2.4.10"
-springBoot = "4.1.1"
+springBoot = "4.1.2"
 springAi = "2.0.1"
 opensamlSecurityExt = "4.2.1"
 springLdapCore = "4.0.1"
@@ -30,15 +30,15 @@ slf = "2.0.13"
 xmlUnit = "2.9.1"
 javers = "7.7.0"
 aspects = "1.9.21.1"
-a12Kernel ="31.3.1"
+a12Kernel ="31.3.2"
 cacheAPI = "1.1.1"
 ehcache = "3.10.8"
 h2 = "2.2.224"
 jmockData = "4.3.0"
 postgre = "42.7.3"
-httpclient5 = "5.4.3"
+httpclient5 = "5.6.3"
 commonsLogging = "1.3.1"
-a12ServerConnector = "9.0.4"
+a12ServerConnector = "9.0.5"
 htmlUnit = "4.0.0"
 nimbus = "9.37.4"
 persistenceApi= "3.1.0"
@@ -134,6 +134,7 @@ h2 = { module = "com.h2database:h2", version.ref="h2" }
 jmockData = { module = "com.github.jsonzou:jmockdata", version.ref="jmockData" }
 postgreSql = { module = "org.postgresql:postgresql", version.ref = "postgre" }
 httpclient5 = { module = "org.apache.httpcomponents.client5:httpclient5", version.ref = "httpclient5" }
+httpclient5Cache = { module = "org.apache.httpcomponents.client5:httpclient5-cache", version.ref = "httpclient5" }
 keycloakAdminClient = { module = "org.keycloak:keycloak-admin-client", version.ref = "keycloakAdmin" }
 commonsLogging = { module = "commons-logging:commons-logging", version.ref="commonsLogging" }
 serverConnector = { module = "com.mgmtp.a12.utils:utils-rest-server-connector", version.ref="a12ServerConnector" }

@@ -1,34 +1,8 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
+import { pipe } from "fp-ts/lib/function.js";
 import type { FC, ReactNode } from "react";
 import { useStore } from "react-redux";
 import { Action } from "redux";
@@ -39,8 +13,8 @@ import {
 	type RequireFeatures,
 	addAdditionalMiddlewares,
 	addApplicationBusyTriggers,
+	addInitialAction,
 	addWrapper,
-	combineFeatures,
 	setConfigured,
 	setApplicationResetTriggers,
 	addReducerMap
@@ -50,7 +24,8 @@ import {
 	UaaActions,
 	UaaMiddlewares,
 	UaaProvider,
-	UaaReducer
+	UaaReducer,
+	bootstrapUaaAuthentication
 } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
 
 // ============================================================================
@@ -115,6 +90,17 @@ const addUaaMiddlewares = <T extends ApplicationWithUaaConfig>(cfg: T) =>
 const addUaaReducers = <T extends ApplicationWithUaaConfig>(cfg: T) =>
 	addReducerMap({ uaa: UaaReducer })(cfg);
 
+// Runs the UAA setup (connector, sagas, restore) as an initial action, i.e.
+// before the first render. Initial actions run in registration order, and
+// withUaa is composed first, so the connector exists by the time a later
+// feature like withDataServicesConfiguration needs it.
+const addUaaInitialAction = <T extends ApplicationWithUaaConfig>(cfg: T) => {
+	const clientConfigure = cfg.uaa?.configuration;
+	return addInitialAction(store =>
+		bootstrapUaaAuthentication(store, clientConfigure)
+	)(cfg);
+};
+
 const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 	const clientConfigure = cfg.uaa?.configuration;
 
@@ -137,22 +123,23 @@ const addUaaProvider = <T extends ApplicationWithUaaConfig>(cfg: T) => {
 // ============================================================================
 
 /**
- * Adds UAA authentication to an A12 composable application.
+ * Adds UAA authentication to an A12 composable application: the reducer,
+ * middlewares, busy/reset triggers, the UaaProvider wrapper, and the setup
+ * that creates the server connector before the first render.
  *
- * This composable function sets up:
- * - **Authentication state management** - Redux reducer for user, tokens, and auth state
- * - **Middlewares** - Token refresh, session management, auth flow coordination
- * - **Busy indicators** - Shows loading during login (Local, LDAP, OIDC, SAML)
- * - **Reset triggers** - Clears app state on logout
- * - **UaaProvider** - Wraps the application with UaaProvider for UAA client initialization
+ * Compose `withUaa` before `withDataServicesConfiguration` (and any other
+ * feature whose initial action uses the server connector): UAA creates the
+ * connector, so a feature placed before it would run while it does not exist yet.
  *
  * @example
  * ```TypeScript
  * createA12ApplicationSetup(
- *   combineFeatures(
+ *   pipe(
+ *     { uaa: { configuration: uaaClientConfig } },
  *     withModel(appModel),
  *     withUaa,
- *   )({ uaa: { configuration: uaaClientConfig } })
+ *     withDataServicesConfiguration,
+ *   )
  * );
  * ```
  */
@@ -160,11 +147,13 @@ export const withUaa = <T extends ApplicationWithUaaConfig>(
 	cfg: T
 ): ApplicationWithConfiguredFeature<T, "uaa"> =>
 	setConfigured<T, "uaa">("uaa")(
-		combineFeatures(
+		pipe(
+			cfg,
+			addUaaInitialAction,
 			addUaaBusyTriggers,
 			addUaaResetTriggers,
 			addUaaMiddlewares,
 			addUaaReducers,
 			addUaaProvider
-		)(cfg)
+		)
 	);

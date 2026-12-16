@@ -895,6 +895,17 @@
         "claim.name" : "nationality",
         "jsonType.label" : "String"
       }
+    }, {
+      "id" : "a1b2c3d4-0000-4000-8000-0000000000a2",
+      "name" : "uaa-spa-audience",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-audience-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "included.client.audience" : "uaa-spa-client",
+        "access.token.claim" : "true",
+        "id.token.claim" : "false"
+      }
     } ],
     "defaultClientScopes" : [ "web-origins", "roles", "profile", "email" ],
     "optionalClientScopes" : [ "address", "phone", "offline_access", "microprofile-jwt" ]
@@ -1054,6 +1065,27 @@
     "optionalClientScopes" : [ ]
   } ],
   "clientScopes" : [ {
+    "id" : "a1b2c3d4-0000-4000-8000-0000000000a3",
+    "name" : "mcp-demo-audience",
+    "description" : "Adds the MCP demo resource identifier to the access-token audience so dynamically registered clients pass audience binding",
+    "protocol" : "openid-connect",
+    "attributes" : {
+      "include.in.token.scope" : "false",
+      "display.on.consent.screen" : "false"
+    },
+    "protocolMappers" : [ {
+      "id" : "a1b2c3d4-0000-4000-8000-0000000000a4",
+      "name" : "mcp-demo-audience",
+      "protocol" : "openid-connect",
+      "protocolMapper" : "oidc-audience-mapper",
+      "consentRequired" : false,
+      "config" : {
+        "included.custom.audience" : "http://localhost:8090",
+        "access.token.claim" : "true",
+        "id.token.claim" : "false"
+      }
+    } ]
+  }, {
     "id" : "36e78974-388f-4267-943d-5528f55d8c5b",
     "name" : "microprofile-jwt",
     "description" : "Microprofile - JWT built-in scope",
@@ -1517,7 +1549,7 @@
       }
     } ]
   } ],
-  "defaultDefaultClientScopes" : [ "roles", "email", "nationality", "role_list", "profile", "web-origins" ],
+  "defaultDefaultClientScopes" : [ "roles", "email", "nationality", "role_list", "profile", "web-origins", "mcp-demo-audience" ],
   "defaultOptionalClientScopes" : [ "microprofile-jwt", "offline_access", "phone", "address" ],
   "browserSecurityHeaders" : {
     "contentSecurityPolicyReportOnly" : "",

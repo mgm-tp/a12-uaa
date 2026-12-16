@@ -1,0 +1,74 @@
+UAA caches - example Infinispan configuration
+=============================================
+
+Hand this to the application that owns the Infinispan CacheManager (e.g. A12 Data Services).
+Only declare the caches for the features you actually use - see the comments.
+
+Notes:
+- Merge the <replicated-cache> entries into the EXISTING <cache-container>; do NOT add a second
+  <transport> if one is already defined.
+- replicated-cache: entries must be visible on every node. For a single-node setup without a
+  <transport>, use local-cache instead.
+- lifespan is in milliseconds; the values here are examples - calibrate them against your token and
+  code lifetimes.
+- max-count is an example too - it depends on the deployment plan (expected load and the configured
+  number of nodes); size it accordingly.
+
+<cache-container>
+    <transport cluster="dataservices-cluster" stack="tcp-dns"/>
+
+    <!-- Cached token storage: required when
+         mgmtp.a12.uaa.authentication.cached-token-storage.enabled=true -->
+    <replicated-cache name="tokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- match to the configured token lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="codeChallengeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="codeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="tokenHintCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- SAML: only when the SAML authentication type is used -->
+    <replicated-cache name="samlJwtTokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- match to the configured token lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="samlLogoutRequestCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="samlAuthenticationRequestCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="authorizationCodeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Personal access tokens: only when PAT cached storage is enabled -->
+    <replicated-cache name="patTokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- match to the configured PAT lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Role mapping: only when role mapping (principal extension) is used -->
+    <replicated-cache name="roleMapping" statistics="true">
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Optional, only for Keycloak-backed PAT: performance cache, not required.
+         If omitted, UAA queries the Keycloak Admin API on every request. -->
+    <replicated-cache name="keycloakUserRecordCache" statistics="true">
+        <expiration lifespan="30000"/> <!-- short: window in which a Keycloak role change is not yet effective -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+</cache-container>

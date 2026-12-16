@@ -60,7 +60,9 @@ A12-19103 FR-5, so no manual Keycloak UI steps are needed for the demo:
 ### A. Static (admin-provisioned) client — `mcp-demo-client`
 A public PKCE client already in the realm:
 - `publicClient=true`, Standard flow + Direct Access Grants on, PKCE **S256**.
-- Loopback redirect URIs: `http://localhost:*/*`, `http://127.0.0.1:*/*` (Inspector/desktop callbacks).
+- Loopback redirect URIs: `http://localhost:*`, `http://127.0.0.1:*` (Inspector/desktop callbacks).
+  The trailing `*` matches any port and path, so a real callback like `http://127.0.0.1:33418/callback`
+  is accepted; patterns with the wildcard before the path (`http://127.0.0.1:*/*`) are not.
 - Audience mapper injecting `aud=http://localhost:8090` (the `oauth-discovery.resource`), so RFC 8707
   audience validation passes.
 

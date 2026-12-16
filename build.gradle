@@ -23,6 +23,9 @@ tasks.register('aggregateTypedoc', Copy) {
 	from(project.project(':uaa-authentication-pat-ui').tasks.matching { Task task -> task.name == 'typedoc' && task.enabled }) {
 		into 'uaa-authentication-pat-ui'
 	}
+	from(project.project(':uaa-profile-client').tasks.matching { Task task -> task.name == 'typedoc' && task.enabled }) {
+		into 'uaa-profile-client'
+	}
 	into "${project.getBuildDir()}/docs/assets/typedoc"
 }
 

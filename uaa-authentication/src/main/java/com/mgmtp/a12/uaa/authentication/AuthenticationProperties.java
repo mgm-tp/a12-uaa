@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication;
 
 import java.time.Duration;
@@ -53,6 +26,7 @@ import com.mgmtp.a12.uaa.authentication.config.common.UrlProperty;
 import com.mgmtp.a12.uaa.authentication.internal.validation.EmptySecretValue;
 import com.mgmtp.a12.uaa.authentication.internal.validation.NotNullForAuthenticationType;
 import com.mgmtp.a12.uaa.authentication.internal.validation.ProperSecretValue;
+import com.mgmtp.a12.uaa.authentication.profile.ProfileMetadata;
 import com.mgmtp.a12.uaa.authentication.security.login.internal.UAAAuthenticationSuccessHandler;
 
 @Validated
@@ -92,6 +66,7 @@ public class AuthenticationProperties {
 	private List<String> certificateWhiteListAccessUrlPatterns = new ArrayList<>();
 	private Cookie cookie = new Cookie();
 	private PatProperties pat = new PatProperties();
+	private ProfileMetadata profile = new ProfileMetadata();
 
 	public List<String> getCertificateWhiteListAccessUrlPatterns() {
 		return certificateWhiteListAccessUrlPatterns;
@@ -257,6 +232,17 @@ public class AuthenticationProperties {
 		return pat;
 	}
 
+	/**
+	 * @return default metadata of the {@code userProfile} endpoint, see {@link ProfileMetadata}
+	 */
+	public ProfileMetadata getProfile() {
+		return profile;
+	}
+
+	public void setProfile(ProfileMetadata profile) {
+		this.profile = profile;
+	}
+
 	public static class SamlProperties {
 
 		@NotNullForAuthenticationType(authenticationTypes = AuthenticationType.SAML, message = "Provide login URL for SAML")
@@ -384,6 +370,7 @@ public class AuthenticationProperties {
 		private Integer tokenRenewThresholdInSeconds = 15;
 		private EnabledProperty storeUserInToken = new EnabledProperty(false);
 		private EnabledProperty compressUser = new EnabledProperty(false);
+		private EnabledProperty tokenCompression = new EnabledProperty(false);
 		private Integer userLifetimeSeconds;
 		private Resource privateKeyLocation;
 		private Resource publicKeyLocation;
@@ -398,12 +385,36 @@ public class AuthenticationProperties {
 			this.storeUserInToken = storeUserInToken;
 		}
 
+		/**
+		 * @return whether the token claims are compressed with Huffman coding
+		 * @deprecated Use {@link #getTokenCompression()} ({@code mgmtp.a12.uaa.authentication.jwt.token-compression.enabled})
+		 * instead for better compression. Will be removed in the next major release.
+		 */
+		@Deprecated(since = "10.1.2", forRemoval = true)
 		public EnabledProperty getCompressUser() {
 			return compressUser;
 		}
 
+		/**
+		 * @param compressUser whether the token claims are compressed with Huffman coding
+		 * @deprecated Use {@link #setTokenCompression(EnabledProperty)} instead for better compression. Will be removed in the
+		 * next major release.
+		 */
+		@Deprecated(since = "10.1.2", forRemoval = true)
 		public void setCompressUser(EnabledProperty compressUser) {
 			this.compressUser = compressUser;
+		}
+
+		/**
+		 * @return whether the token is compressed with DEFLATE: the token claims are encoded by the DEFLATE encoder and the JWE
+		 * payload is compressed ({@code "zip":"DEF"}) before encryption
+		 */
+		public EnabledProperty getTokenCompression() {
+			return tokenCompression;
+		}
+
+		public void setTokenCompression(EnabledProperty tokenCompression) {
+			this.tokenCompression = tokenCompression;
 		}
 
 		public String getHeaderName() {
@@ -742,6 +753,14 @@ public class AuthenticationProperties {
 		public static class OauthDiscovery {
 			/** Master opt-in switch. Default {@code false} keeps behavior unchanged. */
 			private boolean enabled = false;
+			/**
+			 * Endpoint surfaces that opt in to discovery, as request path patterns (after the context
+			 * path), for example {@code /mcp/**}. When empty, discovery applies to the whole security
+			 * chain. When set, only requests matching one of the patterns receive the bearer challenge
+			 * with the {@code resource_metadata} pointer; other paths keep the normal unauthorized
+			 * response. Has no effect unless {@code enabled} is {@code true}.
+			 */
+			private List<String> paths;
 			/** Resource identifier; overrides the request-derived default. Absolute HTTPS in production. */
 			private String resource;
 			/** Authorization servers advertised in the metadata; default: derived from tenants[].jwt.issuerUri. */
@@ -761,6 +780,14 @@ public class AuthenticationProperties {
 
 			public void setEnabled(boolean enabled) {
 				this.enabled = enabled;
+			}
+
+			public List<String> getPaths() {
+				return paths;
+			}
+
+			public void setPaths(List<String> paths) {
+				this.paths = paths;
 			}
 
 			public String getResource() {

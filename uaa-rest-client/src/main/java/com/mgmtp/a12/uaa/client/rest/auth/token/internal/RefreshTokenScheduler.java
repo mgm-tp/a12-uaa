@@ -1,38 +1,11 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.client.rest.auth.token.internal;
 
-import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -43,24 +16,36 @@ import org.slf4j.LoggerFactory;
 import com.mgmtp.a12.uaa.client.rest.auth.AuthorizationDataStore;
 import com.mgmtp.a12.uaa.client.rest.auth.TokenRefresher;
 
-public class RefreshTokenScheduler {
+public class RefreshTokenScheduler implements AutoCloseable {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(RefreshTokenScheduler.class);
 
-	private static final ScheduledExecutorService scheduledExecutorService = Executors.newSingleThreadScheduledExecutor();
-	private static final List<ScheduledFuture<?>> futures = new LinkedList<>();
+	private static final String THREAD_NAME = "uaa-token-renewal";
 
-	private RefreshTokenScheduler() {
+	private final ScheduledExecutorService scheduledExecutorService;
+	private final List<ScheduledFuture<?>> futures = new CopyOnWriteArrayList<>();
+
+	public RefreshTokenScheduler() {
+		this.scheduledExecutorService = Executors.newSingleThreadScheduledExecutor(runnable -> {
+			Thread thread = new Thread(runnable, THREAD_NAME);
+			thread.setDaemon(true);
+			return thread;
+		});
 	}
 
 	/**
 	 * Creates and executes schedule for renew token.
 	 * @param refresher the token refresher to execute.
 	 * @param tokenRenewInSeconds How many seconds before token expiration to start silent renewal.
-	 * @return a ScheduledFuture representing pending completion of the task.
+	 * @return a ScheduledFuture representing pending completion of the task, or {@code null} if none could be scheduled.
 	 */
-	public static ScheduledFuture<?> scheduleTokenRenewal(TokenRefresher refresher, AuthorizationDataStore authorizationDataStore, Integer tokenRenewInSeconds,
+	public ScheduledFuture<?> scheduleTokenRenewal(TokenRefresher refresher, AuthorizationDataStore authorizationDataStore, Integer tokenRenewInSeconds,
 		int retries) {
+		if (scheduledExecutorService.isShutdown()) {
+			LOGGER.warn("The token renewal scheduler is already closed, no renewal is scheduled. "
+				+ "An acquired token stays valid but will not be renewed automatically.");
+			return null;
+		}
 		ReschedulingCallable callable =
 			new ReschedulingCallable(refresher::refreshAuthorizationData, authorizationDataStore, retries, scheduledExecutorService, tokenRenewInSeconds);
 		LOGGER.info("Registered token renewal job.");
@@ -74,18 +59,19 @@ public class RefreshTokenScheduler {
 	/**
 	 * Stops and removes all of the scheduled futures.
 	 */
-	public static void stopTokenRenewal() {
+	public void stopTokenRenewal() {
 		futures.forEach(future -> future.cancel(true));
 		futures.clear();
 		LOGGER.info("The token renewal job has been canceled.");
 	}
 
 	/**
-	 * Shutdown the scheduler.
+	 * Shuts the scheduler down. It cannot be reused afterwards.
 	 */
-	public static void stopScheduler() {
+	@Override
+	public void close() {
 		stopTokenRenewal();
-		scheduledExecutorService.shutdown();
+		scheduledExecutorService.shutdownNow();
 	}
 
 }

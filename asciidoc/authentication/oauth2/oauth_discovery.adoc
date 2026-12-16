@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 [[oauth-discovery]]
 === OAuth Discovery for Third-Party Clients
 
@@ -47,8 +34,11 @@ Client ──(no token)──▶ /api ──▶ 401 WWW-Authenticate: Bearer res
 [[oauth-discovery-configuration]]
 ==== Configuration
 
-Discovery is *opt-in and disabled by default*. It applies to an OAUTH2 resource server (see
-<<oauth2-resource-configuration, Oauth2 Resource Server>>).
+Discovery is *opt-in and disabled by default*. It builds on the OAUTH2 resource server (see
+<<oauth2-resource-configuration, Oauth2 Resource Server>>), so OAUTH2 must be enabled as well. OAUTH2
+provides the filter that serves the metadata endpoint and answers the challenge; with discovery turned
+on but OAUTH2 missing, the metadata endpoint is not served and an unauthenticated request is simply
+rejected.
 
 [source, properties]
 ----
@@ -77,6 +67,12 @@ mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.scopes-supported=profile
 # Optional label shown in the WWW-Authenticate challenge; omitted when unset
 # (clients ignore it).
 mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.realm=My API
+
+# Endpoint surfaces that opt in to discovery, as request path patterns (after the
+# context path). When omitted, discovery applies to the whole security chain. When
+# set, only matching paths return the bearer challenge with the resource_metadata
+# pointer; other paths keep the normal unauthorized response.
+mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.paths=/mcp/**
 ----
 ====
 
@@ -103,8 +99,8 @@ Spring Security registers the protected-resource metadata filter for every OAuth
 `authorization_servers`, so discovery does not function. "Disabled" therefore means "discovery does
 not work", not "no endpoint exists".
 
-This holds only at the servlet root. Under a non-root context path the endpoint is not reachable until
-the well-known path is secured explicitly - see <<oauth-discovery-context-path, Context path and
+This holds only at the servlet root. Under a non-root context path UAA secures the well-known path
+automatically when discovery is enabled - see <<oauth-discovery-context-path, Context path and
 project integration>>.
 ====
 
@@ -116,17 +112,13 @@ The protected-resource metadata endpoint lives at the *servlet root*
 `.well-known` URIs are defined relative to the host root. A client builds the metadata URL from the
 host, not from the context path.
 
-[IMPORTANT]
+[NOTE]
 ====
 On a deployment with a non-root context path (for example the A12 project template / Data Services,
-which run UAA under `/api`), the UAA security chain matches only the context path, so a request to the
-host-root `/.well-known/oauth-protected-resource` is not handled and returns `404`. Add the well-known
-path to the secured contexts so the native metadata filter runs:
-
-[source, properties]
-----
-mgmtp.a12.uaa.authentication.secured-contexts=/.well-known/oauth-protected-resource/**
-----
+which run UAA under `/api`), the host-root `/.well-known/oauth-protected-resource` lies outside the
+context path the UAA security chain matches. When discovery is enabled, UAA adds that well-known path
+to the secured contexts automatically, so the native metadata filter runs and the endpoint is
+reachable - no manual `secured-contexts` entry is needed.
 ====
 
 *Audience binding with the project template.* A resource server configured through
@@ -200,7 +192,9 @@ supported (either is sufficient):
 --
 . be a *public* client with the *Standard flow* enabled,
 . use *PKCE* with the `S256` code-challenge method,
-. list the client's loopback redirect URIs (e.g. `http://127.0.0.1:*/*`),
+. list the client's loopback redirect URIs with the wildcard at the end (e.g. `+http://127.0.0.1:*+`,
+which matches any port and path); patterns with the wildcard before the path (`+http://127.0.0.1:*/*+`)
+are rejected on recent Keycloak versions,
 . carry an *Audience* mapper adding the resource identifier (the `oauth-discovery.resource` value)
 to the access-token `aud`.
 --
@@ -289,12 +283,15 @@ role set) rather than broadly, and have a revocation strategy - offline sessions
 
 .Transport and redirect URIs
 * Serve everything over *HTTPS*; the discovery `resource` is an absolute HTTPS URI.
-* Register *exact* redirect URIs. Loopback redirects (`http://127.0.0.1:<port>/...`) are acceptable
+* Register *exact* redirect URIs. Loopback redirects (`+http://127.0.0.1:<port>/...+`) are acceptable
 only for native/desktop clients; do not use broad wildcards.
 
 .Token binding
 * Keep *audience binding* enabled: configure an audience mapper on the client and the
 matching `tenants[].jwt.audiences`, so a token minted for another resource is rejected.
+* The bundled demo realm adds the demo resource identifier (`http://localhost:8090`) to a *default*
+client scope so demo clients pass audience binding with no manual step. That is a demo value - replace
+it with your own resource identifier, or remove the default-scope mapper, before reusing the realm.
 
 [WARNING]
 ====

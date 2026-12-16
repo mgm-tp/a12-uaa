@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 ==== Redirection
 UAA has possibility to trigger redirects after successful and failure login. The configuration is unified for each authentication type where it's possible.
 Each redirect URL is validated by respective validation pattern. The `pattern` configuration is only required when respective redirect is validated. 
@@ -103,7 +90,7 @@ See in the following example:
 |`mgmtp.a12.uaa.authentication.login.redirect.failure.url` |`` | URL which will be redirected to after failed login.  | Optional. Only available with Saml authentication
 |`mgmtp.a12.uaa.authentication.login.redirect.url-pattern` | | Validation pattern for success and failure login redirect URLs  |You need to change this default empty value
 |`mgmtp.a12.uaa.authentication.cookie.http-only.enabled` |`false` | Configure HttpOnly for SAML cookies.|
-|`mgmtp.a12.uaa.authentication.cookie.same-site` |`NONE` | Configure Same site option for SAML cookies. Available values  `NONE, UNSET, LAX, STRICT` |
+|`mgmtp.a12.uaa.authentication.cookie.same-site` |`UNSET` | Configure the `SameSite` attribute for SAML cookies, including the `uaa_success` and `uaa_failure` redirect cookies. The session cookie and cookies which already define a `SameSite` attribute are not changed. Available values  `NONE, UNSET, LAX, STRICT` | Use `NONE` if the IdP returns the SAML response with the HTTP-POST binding and the login can take longer than two minutes, otherwise browsers do not send the redirect cookies back. `NONE` requires `mgmtp.a12.uaa.authentication.cookie.secured.enabled=true`; browsers reject `SameSite=None` cookies without the `Secure` attribute.
 |`mgmtp.a12.uaa.authentication.cookie.secured.enabled` |`false` | Configure secured for SAML cookies.|
 |`mgmtp.a12.uaa.authentication.cookie.lifetime-seconds` |`180` | Define the lifetime for `redirect url` SAML cookie for after login success or failure.| If the login process might take time from the IDP login page (e.g, using ID card login method) then this value should be increase.
 

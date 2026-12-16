@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.autoconfigure;
 
 import java.io.IOException;
@@ -169,34 +142,9 @@ public class Oauth2SecurityAutoConfiguration {
 		return new DelegatedJWTDecoder(jwtDecoders.toArray(new JwtDecoder[0]));
 	}
 
-	//	/**
-	//	 * Fallback JwtDecoder for single-tenant configuration using standard Spring Boot OAuth2 properties.
-	//	 * This is needed because Spring Boot 4/Spring Security 7 no longer auto-configures JwtDecoder.
-	//	 */
-	//	@Bean
-	//	@ConditionalOnMissingBean(JwtDecoder.class)
-	//	@ConditionalOnProperty(name = "spring.security.oauth2.resourceserver.jwt.jwk-set-uri")
-	//	JwtDecoder jwtDecoderByJwkSetUri(
-	//			@Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
-	//			@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri:}") String issuerUri) {
-	//		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
-	//		if (StringUtils.isNotBlank(issuerUri)) {
-	//			decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuerUri));
-	//		}
-	//		return decoder;
-	//	}
-	//
-	//	/**
-	//	 * Fallback JwtDecoder for single-tenant configuration using issuer-uri only.
-	//	 * This is needed because Spring Boot 4/Spring Security 7 no longer auto-configures JwtDecoder.
-	//	 */
-	//	@Bean
-	//	@ConditionalOnMissingBean(JwtDecoder.class)
-	//	@ConditionalOnProperty(name = "spring.security.oauth2.resourceserver.jwt.issuer-uri", matchIfMissing = false)
-	//	JwtDecoder jwtDecoderByIssuerUri(
-	//			@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri) {
-	//		return NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
-	//	}
+	// Single-tenant setups configured only through spring.security.oauth2.resourceserver.jwt.* get their
+	// decoder from Spring Boot's own auto-configuration, which already applies issuer and audience binding
+	// from those properties. UAA adds a decoder only for the multi-tenant 'tenants[]' form above.
 
 	private Optional<JwtDecoder> createFromJwt(Tenant.Jwt jwt) throws Exception {
 		String issuerUri = jwt.getIssuerUri();

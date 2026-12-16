@@ -1,45 +1,21 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.saml.internal;
 
 import java.io.IOException;
-import java.util.Collection;
+import java.util.Arrays;
+import java.util.Locale;
 
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
@@ -47,16 +23,18 @@ import org.springframework.http.HttpHeaders;
 import com.mgmtp.a12.uaa.authentication.AuthenticationProperties.Cookie.SameSite;
 
 /**
- * Add SameSite parameter to all SML related cookies.
- * It add only when the request is made over https connection. 
- *
+ * Adds the configured {@code SameSite} attribute to the cookies written within the SAML security filter chain
+ * (e.g. {@code uaa_success} / {@code uaa_failure}), except the session cookie and cookies which already define one.
+ * <p>
+ * The response is wrapped so the attribute is applied when the cookie is added. Rewriting the {@code Set-Cookie}
+ * headers after the filter chain has no effect once the response is committed (e.g. by a redirect to the IdP).
  */
 public class SameSiteFilter implements Filter {
 
 	private static final String SAME_SITE_NAME = "SameSite";
 	private static final String COOKIE_SESSION = "JSESSIONID";
 
-	private SameSite sameSiteValue;
+	private final SameSite sameSiteValue;
 
 	public SameSiteFilter(SameSite sameSiteValue) {
 		this.sameSiteValue = sameSiteValue;
@@ -64,27 +42,61 @@ public class SameSiteFilter implements Filter {
 
 	@Override
 	public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
-		chain.doFilter(request, response);
-		if (SameSite.UNSET != sameSiteValue) {
-			addSameSiteCookieAttribute((HttpServletResponse) response);
+		if (sameSiteValue == null || SameSite.UNSET == sameSiteValue) {
+			chain.doFilter(request, response);
+			return;
 		}
-
+		chain.doFilter(request, new SameSiteResponseWrapper((HttpServletResponse) response, toAttributeValue(sameSiteValue)));
 	}
 
-	private void addSameSiteCookieAttribute(HttpServletResponse response) {
-		Collection<String> headers = response.getHeaders(HttpHeaders.SET_COOKIE);
-		boolean firstHeader = true;
-		for (String header : headers) {
-			if (StringUtils.containsIgnoreCase(header, COOKIE_SESSION)) {
-				continue;
+	static String toAttributeValue(SameSite sameSite) {
+		return StringUtils.capitalize(sameSite.name().toLowerCase(Locale.ROOT));
+	}
+
+	private static final class SameSiteResponseWrapper extends HttpServletResponseWrapper {
+
+		private final String sameSite;
+
+		private SameSiteResponseWrapper(HttpServletResponse response, String sameSite) {
+			super(response);
+			this.sameSite = sameSite;
+		}
+
+		@Override
+		public void addCookie(Cookie cookie) {
+			if (cookie == null || COOKIE_SESSION.equalsIgnoreCase(cookie.getName()) || cookie.getAttribute(SAME_SITE_NAME) != null) {
+				super.addCookie(cookie);
+				return;
 			}
-			String newCookieValue = "%s; %s=%s".formatted(header, SAME_SITE_NAME, sameSiteValue.name());
-			if (firstHeader) {
-				response.setHeader(HttpHeaders.SET_COOKIE, newCookieValue);
-				firstHeader = false;
-				continue;
+			Cookie sameSiteCookie = (Cookie) cookie.clone();
+			sameSiteCookie.setAttribute(SAME_SITE_NAME, sameSite);
+			super.addCookie(sameSiteCookie);
+		}
+
+		@Override
+		public void addHeader(String name, String value) {
+			super.addHeader(name, applySameSite(name, value));
+		}
+
+		@Override
+		public void setHeader(String name, String value) {
+			super.setHeader(name, applySameSite(name, value));
+		}
+
+		private String applySameSite(String headerName, String headerValue) {
+			if (!HttpHeaders.SET_COOKIE.equalsIgnoreCase(headerName)
+				|| StringUtils.isBlank(headerValue)
+				|| StringUtils.startsWithIgnoreCase(headerValue.trim(), COOKIE_SESSION + "=")
+				|| hasSameSiteAttribute(headerValue)) {
+				return headerValue;
 			}
-			response.addHeader(HttpHeaders.SET_COOKIE, newCookieValue);
+			return "%s; %s=%s".formatted(headerValue, SAME_SITE_NAME, sameSite);
+		}
+
+		private static boolean hasSameSiteAttribute(String headerValue) {
+			return Arrays.stream(headerValue.split(";"))
+				.map(String::trim)
+				.anyMatch(part -> StringUtils.startsWithIgnoreCase(part, SAME_SITE_NAME + "="));
 		}
 	}
 }

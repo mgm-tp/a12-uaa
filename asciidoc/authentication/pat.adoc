@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 [[PatAuthentication]]
 === Personal Access Token
 
@@ -277,15 +264,17 @@ public class JpaPatTokenStore implements PatTokenStore {
 ===== Caching
 
 `mgmtp.a12.uaa.authentication.pat.cached-token-storage=true` puts a cache in front of the store, so a token used on
-every request costs one lookup per cache entry instead of one per request. The application registers the cache named
-`patTokenCache` in its own cache manager and owns its TTL. Startup fails when the cache is enabled but no `patTokenCache` exists.
+every request costs one lookup per cache entry instead of one per request. UAA looks up the cache named `patTokenCache`
+in the application's cache manager and defines no TTL itself. Startup fails when the cache is enabled but no
+`patTokenCache` exists.
 
 [NOTE]
 ====
-*Not cluster-aware.* The cache is local to the instance: a revocation evicts the entry only where it was performed, and
-every other instance keeps answering from its own copy until the entry expires - the TTL is the cross-instance revocation
-delay. Keep the caching option off where a revocation has to take effect everywhere at once, or back the cache with a
-distributed cache manager.
+*Cluster behaviour depends on the cache.* With a replicated cache - e.g. Data Services with a JGroups transport, or any
+distributed cache manager - a revocation evicts the entry on every instance. With a cache that is local to the instance -
+a revocation evicts the entry only where it was performed, and every other instance keeps answering from its own copy
+until the entry expires. The TTL is then the cross-instance revocation delay.
+Keep the caching option off where a revocation has to take effect everywhere at once and the cache is local.
 ====
 
 [[pat-cleanup]]
@@ -463,9 +452,8 @@ involved*. Configure the credentials of a Keycloak technical user that should ho
 
 [IMPORTANT]
 ====
-Register the cache named by `user-record-cache-name` in the application's cache manager. Without it every request
-queries the Admin API (a warning is logged at startup). Its TTL is the window in which a role change in Keycloak is not
-yet effective.
+UAA looks up the cache named by `user-record-cache-name` in the application's cache manager. Its TTL is the window in
+which a role change in Keycloak is not yet effective.
 ====
 
 Provide your `KeycloakUserLoader` bean if you intend to change the user loading flow.
@@ -610,7 +598,7 @@ All properties are prefixed with `mgmtp.a12.uaa.authentication.pat`.
 |`default-lifetime` |`30d` |Lifetime applied when a request omits it and `allow-non-expiring` is `false`. |Rounded up to whole days, at least one day.
 |`max-tokens-per-user` |`5` |Cap on simultaneously *active* tokens per user. |Revoked and expired records do not count, so a user can always replace a token.
 |`bcrypt-strength` |`10` |Cost factor for hashing the token secret. |Costs CPU on every verification; raise it together with `cached-token-storage`.
-|`cached-token-storage` |`false` |Puts a cache in front of the token store. |The application registers the cache `patTokenCache` and owns its TTL, which is the cross-instance revocation delay. Startup fails when the cache is missing.
+|`cached-token-storage` |`false` |Puts a cache in front of the token store. |Needs the cache `patTokenCache`: Data Services 39.1.1 and later supplies it, otherwise the application registers it and sets its TTL. With a local cache the TTL is the cross-instance revocation delay. Startup fails when the cache is missing.
 |`mark-used-throttle-interval` |`5m` |Minimum gap between two `lastUsedAt` writes for the same token. |Keeps a busy token from causing one store update per request.
 |`cleanup.enabled` |`false` |Scheduled deletion of expired and revoked records. |Off by default because retention is a deployment decision.
 |`cleanup.cron` |`0 0 0 * * *` |Schedule of the clean-up job. |Spring cron expression; only relevant with `cleanup.enabled=true`.
@@ -625,7 +613,7 @@ Keycloak-backed principals - prefix `mgmtp.a12.uaa.authentication.pat.keycloak`:
 |`auth-server-url` |`http://localhost:9090` |Base URL of the Keycloak server. |Setting it is what activates `uaa-authentication-pat-keycloak`; without it the artifact stays dormant.
 |`realm` | |Realm holding the token owners. |
 |`username` / `password` | |Credentials of the Keycloak user reading the user data. |Needs only the read-only `view-users` and `view-realm` roles; authenticates through the public `admin-cli` client, so no client secret is involved.
-|`user-record-cache-name` |`keycloakUserRecordCache` |Name of the cache holding the user data. |Optional but strongly recommended - without a cache of that name every request queries the Admin API. TTL is owned by the application and is the delay of a role change.
+|`user-record-cache-name` |`keycloakUserRecordCache` |Name of the cache holding the user data. |Data Services 39.1.1 and later supplies it, otherwise the application registers it and sets its TTL, which is the delay of a role change. A missing cache logs a warning on a lenient provider and fails startup with `ISPN000436` on Infinispan.
 |`authority-prefix` | |Prefix prepended to every mapped realm role. |Empty by default, so role names reach the authorization definitions unchanged.
 |================================================================================
 

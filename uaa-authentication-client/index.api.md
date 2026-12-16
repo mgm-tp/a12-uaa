@@ -120,6 +120,9 @@ class AuthorizationHeaderFilter implements RequestFilter {
 }
 
 // @public
+export const bootstrapUaaAuthentication: (store: Store<unknown>, clientConfigure?: UaaClientConfiguration) => Promise<void>;
+
+// @public
 const error: ConfigurableSelector<string | undefined>;
 
 // @public (undocumented)
@@ -560,6 +563,7 @@ export interface UaaOidcClient extends UaaCommonClient {
     readonly processLoginCallbackPopup?: () => Promise<void>;
     readonly processLogoutCallback: () => Promise<UaaSignoutResponse>;
     readonly processLogoutCallbackPopup?: () => Promise<void>;
+    readonly redirectToIdp?: (signinArgs?: SigninRedirectArgs) => Promise<void>;
     readonly restoreAuthenticationState?: (dispatch: Dispatch) => Promise<void>;
     readonly tokenValid?: (token: string) => Promise<boolean>;
 }
@@ -708,7 +712,7 @@ interface UpdateIdTokenPayload {
 const updateUserInfo: ActionCreator<UaaOidcUser | UaaUser | UaaExtendedUser | UaaOidcModifiedUser>;
 
 // @public
-const user: ConfigurableSelector<UaaUser | UaaExtendedUser | UaaOidcUser | UaaOidcModifiedUser>;
+const user: ConfigurableSelector<UaaOidcUser | UaaUser | UaaExtendedUser | UaaOidcModifiedUser>;
 
 // @public (undocumented)
 export const UserInfoHeader: (props: UserInfoHeaderProps) => JSX.Element | null;

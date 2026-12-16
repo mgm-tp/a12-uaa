@@ -1,7 +1,6 @@
 THIRD_PARTY_NOTICES
 
 Component: A12 UAA
-Generated: 2026-09-18 for mgm A12 Platform 2026.06-ext1
 
 The mgm A12 Platform is developed by mgm technology partners GmbH.
 
@@ -16,66 +15,6 @@ Component Overview
 
 The following third-party components are included in this distribution:
 
-- @com.mgmtp.a12.base/base-model-api 30.0.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.client/client-core 17.0.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.client/typescript-fsa-redux-5-compat 1.0.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.dataservices/dataservices-access 39.0.3, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.devtools/codemod 2.2.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.devtools/eslint-config 3.1.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.devtools/prettier-config 1.1.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.devtools/tsconfig 2.0.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.kernel/kernel-core-runtime-api-ts 31.1.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.kernel/kernel-md-facade 31.1.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.uaa/uaa-authentication-a12-client 10.0.2-SNAPSHOT, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.uaa/uaa-authentication-client 10.0.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.uaa/uaa-authentication-client 10.0.2-SNAPSHOT, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.uaa/uaa-authentication-pat-ui 10.0.0-SNAPSHOT, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.utils/utils-collections 7.0.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.utils/utils-connector 9.0.3, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.utils/utils-localization 8.0.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.utils/utils-localization-react 8.0.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.utils/utils-logging 7.0.2, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- @com.mgmtp.a12.widgets/widgets-core 39.0.3, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
 - @cyclonedx/cyclonedx-npm 4.2.1, licensed under Apache-2.0
 	Copyright (c) OWASP Foundation. All Rights Reserved.
 	Source: https://github.com/CycloneDX
@@ -156,6 +95,9 @@ The following third-party components are included in this distribution:
 - fetch-mock 9.11.0, licensed under MIT
 	Copyright (c) 2015 Rhys Evans
 	Source: https://github.com/wheresrhys/fetch-mock
+- fp-ts 2.16.11, licensed under MIT
+	Copyright (c) 2017-present Giulio Canti
+	Source: https://github.com/gcanti/fp-ts
 - isomorphic-fetch 3.0.0, licensed under MIT
 	Copyright (c) 2015 Matt Andrews
 	Source: https://github.com/matthew-andrews/isomorphic-fetch
@@ -279,10 +221,10 @@ The following third-party components are included in this distribution:
 - com.fasterxml.jackson.core/jackson-annotations 2.22, licensed under Apache-2.0
 	Copyright 2007-, Tatu Saloranta (tatu.saloranta@iki.fi)
 	Source: https://github.com/FasterXML/jackson-annotations
-- com.fasterxml.jackson.datatype/jackson-datatype-jsr310 2.22.1, licensed under Apache-2.0
+- com.fasterxml.jackson.datatype/jackson-datatype-jsr310 2.22.4, licensed under Apache-2.0
 	Copyright 2013 FasterXML.com
 	Source: https://github.com/FasterXML/jackson-datatype-jsr310
-- com.fasterxml.jackson.module/jackson-module-parameter-names 2.22.1, licensed under Apache-2.0
+- com.fasterxml.jackson.module/jackson-module-parameter-names 2.22.4, licensed under Apache-2.0
 	Copyright 2021 FasterXML.com
 	Source: https://github.com/FasterXML/jackson-modules-java8
 - com.github.jsonzou/jmockdata 4.3.0, licensed under Apache-2.0
@@ -290,15 +232,6 @@ The following third-party components are included in this distribution:
 - com.h2database/h2 2.2.224, licensed under MPL-2.0
 	Copyright 2004-2025 H2 Group. Multiple-Licensed under the MPL 2.0, and the EPL 1.0 (https://h2database.com/html/license.html)
 	Source: https://github.com/h2database/h2database
-- com.mgmtp.a12.kernel/kernel-md-facade 31.1.1, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.utils/utils-rest-server-connector 9.0.3, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
-- com.mgmtp.a12.utils/utils-rest-server-connector-spring-boot-autoconfigure 9.0.3, licensed under EUPL v1.2
-	Copyright (C) 2012-2026 mgm technology partners GmbH
-	Source: https://github.com/mgm-tp
 - com.networknt/json-schema-validator 3.0.0, licensed under Apache-2.0
 	Copyright (c) 2016 and onwards Network New Technologies Inc.
 	Source: https://github.com/networknt/json-schema-validator
@@ -350,10 +283,7 @@ The following third-party components are included in this distribution:
 - org.apache.commons/commons-lang3 3.14.0, licensed under Apache-2.0
 	Copyright The Apache Software Foundation
 	Source: https://github.com/apache/commons-lang
-- org.apache.httpcomponents.client5/httpclient5 5.4.3, licensed under Apache-2.0
-	Copyright 1999-2025 The Apache Software Foundation
-	Source: https://github.com/apache/httpcomponents-client
-- org.apache.httpcomponents.client5/httpclient5 5.6.1, licensed under Apache-2.0
+- org.apache.httpcomponents.client5/httpclient5 5.6.3, licensed under Apache-2.0
 	Copyright 1999-2025 The Apache Software Foundation
 	Source: https://github.com/apache/httpcomponents-client
 - org.aspectj/aspectjweaver 1.9.21.1, licensed under EPL-2.0
@@ -369,7 +299,7 @@ The following third-party components are included in this distribution:
 	Copyright Red Hat Inc. and Hibernate Authors
 	Source: https://github.com/hibernate/hibernate-validator
 - org.htmlunit/htmlunit 4.0.0, licensed under Apache-2.0
-	Copyright HtmlUnit team
+	Copyright (c) 2002-2025 Gargoyle Software Inc.
 	Source: https://github.com/HtmlUnit/htmlunit
 - org.javers/javers-core 7.7.0, licensed under Apache-2.0
 	Copyright JaVers contributors
@@ -415,126 +345,125 @@ The following third-party components are included in this distribution:
 	Copyright (c) 2004-2022 QOS.ch Sarl (Switzerland)
 	Source: https://github.com/qos-ch/slf4j
 - org.springframework.ai/spring-ai-starter-mcp-server-webmvc 2.0.1, licensed under Apache-2.0
-	Copyright 2023-present the original author or authors
 	Source: https://github.com/spring-projects/spring-ai
-- org.springframework.boot/spring-boot-autoconfigure 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-autoconfigure 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-devtools 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-devtools 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-actuator 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-actuator 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-cache 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-cache 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-data-jpa 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-data-jpa 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-oauth2-client 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-oauth2-client 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-oauth2-resource-server 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-oauth2-resource-server 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-security 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-security 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-security-saml2 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-security-saml2 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-test 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-test 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-thymeleaf 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-thymeleaf 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-validation 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-validation 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-web 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-web 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-starter-webflux 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-starter-webflux 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.boot/spring-boot-test 4.1.1, licensed under Apache-2.0
+- org.springframework.boot/spring-boot-test 4.1.2, licensed under Apache-2.0
 	Copyright 2012-present the original author or authors.
 	Source: https://github.com/spring-projects/spring-boot
-- org.springframework.ldap/spring-ldap-core 4.1.1, licensed under Apache-2.0
+- org.springframework.ldap/spring-ldap-core 4.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-ldap
-- org.springframework.security/spring-security-config 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-config 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-core 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-core 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-data 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-data 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-ldap 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-ldap 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-oauth2-client 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-oauth2-client 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-oauth2-jose 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-oauth2-jose 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-oauth2-resource-server 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-oauth2-resource-server 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-saml2-service-provider 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-saml2-service-provider 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-taglibs 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-taglibs 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-test 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-test 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework.security/spring-security-web 7.1.1, licensed under Apache-2.0
+- org.springframework.security/spring-security-web 7.1.2, licensed under Apache-2.0
 	Copyright 2004-present the original author or authors
 	Source: https://github.com/spring-projects/spring-security
-- org.springframework/spring-context 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-context 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-context-support 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-context-support 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-core 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-core 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-jdbc 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-jdbc 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-tx 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-tx 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-web 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-web 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-webflux 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-webflux 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
-- org.springframework/spring-webmvc 7.0.9, licensed under Apache-2.0
+- org.springframework/spring-webmvc 7.0.10, licensed under Apache-2.0
 	Copyright 2002-present the original author or authors
 	Source: https://github.com/spring-projects/spring-framework
 - se.swedenconnect.opensaml/opensaml-security-ext 4.2.1, licensed under Apache-2.0
 	Copyright © 2016-2026, Sweden Connect
 	Source: https://github.com/swedenconnect/opensaml-security-ext
-- tools.jackson.core/jackson-core 3.2.1, licensed under Apache-2.0
+- tools.jackson.core/jackson-core 3.2.4, licensed under Apache-2.0
 	Copyright 2007-, Tatu Saloranta (tatu.saloranta@iki.fi)
 	Source: https://github.com/FasterXML/jackson-core
-- tools.jackson.core/jackson-databind 3.2.1, licensed under Apache-2.0
+- tools.jackson.core/jackson-databind 3.2.4, licensed under Apache-2.0
 	Copyright 2007-, Tatu Saloranta (tatu.saloranta@iki.fi)
 	Source: https://github.com/FasterXML/jackson-databind
-- tools.jackson.dataformat/jackson-dataformat-properties 3.2.1, licensed under Apache-2.0
+- tools.jackson.dataformat/jackson-dataformat-properties 3.2.4, licensed under Apache-2.0
 	Copyright 2022 FasterXML.com
 	Source: https://github.com/FasterXML/jackson-dataformats-text
-- tools.jackson.dataformat/jackson-dataformat-yaml 3.2.1, licensed under Apache-2.0
+- tools.jackson.dataformat/jackson-dataformat-yaml 3.2.4, licensed under Apache-2.0
 	Source: https://github.com/FasterXML/jackson-dataformat-yaml
 
 Code or code snippets of the following projects have been used in this distribution:
@@ -576,7 +505,6 @@ Copyright (c) OWASP Foundation. All Rights Reserved.
 This product includes software developed by the
 CycloneDX community (https://cyclonedx.org/).
 
-
 NOTICE file of java-parser
 ---------------------------
 
@@ -585,7 +513,6 @@ Copyright 2018-2026 the original author or authors from the JHipster project.
 
 For more information on the prettier-java project, see https://github.com/jhipster/prettier-java
 prettier-java is part of the JHipster organization on GitHub, for more information on JHipster, see https://www.jhipster.tech/
-
 
 NOTICE file of com.networknt
 ---------------------------
@@ -604,7 +531,6 @@ Copyright 2001-2023 The Apache Software Foundation
 This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
 
-
 NOTICE file of commons-beanutils
 ---------------------------
 
@@ -613,7 +539,6 @@ Copyright 2000-2019 The Apache Software Foundation
 
 This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
-
 
 NOTICE file of commons-io
 ---------------------------
@@ -624,7 +549,6 @@ Copyright 2002-2026 The Apache Software Foundation
 This product includes software developed at
 The Apache Software Foundation (https://www.apache.org/).
 
-
 NOTICE file of commons-logging
 ---------------------------
 
@@ -633,7 +557,6 @@ Copyright 2001-2026 The Apache Software Foundation
 
 This product includes software developed at
 The Apache Software Foundation (https://www.apache.org/).
-
 
 NOTICE file of jakarta.inject
 ---------------------------
@@ -726,8 +649,6 @@ Test dependencies:
  * [JCommander](https://github.com/cbeust/jcommander) - Apache License 2.0
  * [SnakeYAML](https://bitbucket.org/asomov/snakeyaml/src) - Apache License 2.0
 
-
-
 NOTICE file of org.apache.commons
 ---------------------------
 
@@ -737,12 +658,11 @@ Copyright 2001-2019 The Apache Software Foundation
 This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
 
-
 NOTICE file of org.apache.httpcomponents.client5
 ---------------------------
 
 Apache HttpComponents Client
-Copyright 1999-2023 The Apache Software Foundation
+Copyright 1999-2025 The Apache Software Foundation
 
 This product includes software developed at
 The Apache Software Foundation (http://www.apache.org/).
@@ -753,7 +673,6 @@ This Source Code Form is subject to the terms of the Mozilla Public
 License, v. 2.0. If a copy of the MPL was not distributed with this
 file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-
 NOTICE file of org.ehcache
 ---------------------------
 
@@ -763,7 +682,6 @@ Copyright IBM Corp. 2024, 2025
 
 The product includes software from the Apache Commons Lang project,
 under the Apache License 2.0 (see: org.ehcache.impl.internal.classes.commonslang)
-
 
 NOTICE file of org.springframework.boot
 ---------------------------

@@ -1,39 +1,16 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.web.internal;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -44,6 +21,9 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import com.mgmtp.a12.uaa.authentication.AuthenticationProperties;
 import com.mgmtp.a12.uaa.authentication.AuthenticationType;
@@ -54,6 +34,11 @@ import com.mgmtp.a12.uaa.authentication.config.client.properties.SamlProperties;
 import com.mgmtp.a12.uaa.authentication.config.client.properties.SsoProperties;
 import com.mgmtp.a12.uaa.authentication.config.common.UrlProperty;
 import com.mgmtp.a12.uaa.authentication.junit.SerializationUtils;
+import com.mgmtp.a12.uaa.authentication.profile.ProfileMetadata;
+import com.mgmtp.a12.uaa.authentication.profile.ProfileMetadata.EditMode;
+import com.mgmtp.a12.uaa.authentication.profile.ProfileMetadata.ProviderName;
+import com.mgmtp.a12.uaa.authentication.profile.UserProfile;
+import com.mgmtp.a12.uaa.authentication.profile.UserProfileCustomizer;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -78,8 +63,13 @@ public class AuthenticationControllerTest {
 	@Mock
 	private AuthenticationProperties authenticationProperties;
 
+	@Mock
+	private ObjectProvider<UserProfileCustomizer> userProfileCustomizers;
+
 	@BeforeEach
 	public void init() {
+		// the security context is per thread, and a test class that ran before on this thread may have left a user in it
+		SecurityContextHolder.clearContext();
 		AuthenticationProperties.Cors cors = new AuthenticationProperties.Cors();
 		cors.setExposedHeaders(List.of(TOKEN_KEY));
 		cors.setExposedHeaders(List.of(TOKEN_RENEW_IN_SECONDS));
@@ -167,6 +157,64 @@ public class AuthenticationControllerTest {
 
 		ClientSelfconfiguration clientSelfconfiguration = authenticationController.selfConfiguration();
 		SerializationUtils.assertSerialization("/selfconfiguration/ldap.json", clientSelfconfiguration);
+	}
+
+	@AfterEach
+	public void clearSecurityContext() {
+		SecurityContextHolder.clearContext();
+	}
+
+	@Test
+	public void userProfile_shouldReturnCurrentUserWithConfiguredMetadata_andApplyCustomizersInOrder() {
+		ProfileMetadata configured = new ProfileMetadata();
+		configured.getEditMode().put(AuthenticationType.LOCAL, EditMode.IN_APP);
+		configured.getProvider().setName(ProviderName.LINK);
+		Mockito.when(authenticationProperties.getProfile()).thenReturn(configured);
+		SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("jnovak", "secret"));
+
+		UserProfileCustomizer ownUser = profile -> profile.setUser(Map.of("username", "jnovak", "additionalProperties", Map.of("team", "Claims")));
+		UserProfileCustomizer readOnlyForAll = profile -> {
+			Assertions.assertInstanceOf(Map.class, profile.getUser(), "customizers see the changes of the ones before");
+			profile.getMetadata().getEditMode().put(AuthenticationType.LOCAL, EditMode.READ_ONLY);
+		};
+		Mockito.when(userProfileCustomizers.orderedStream()).thenReturn(Stream.of(ownUser, readOnlyForAll));
+
+		UserProfile profile = authenticationController.userProfile();
+
+		Assertions.assertEquals(Map.of("username", "jnovak", "additionalProperties", Map.of("team", "Claims")), profile.getUser());
+		Assertions.assertEquals(EditMode.READ_ONLY, profile.getMetadata().getEditMode().get(AuthenticationType.LOCAL));
+		Assertions.assertEquals(ProviderName.LINK, profile.getMetadata().getProvider().getName());
+		Assertions.assertEquals(EditMode.IN_APP, configured.getEditMode().get(AuthenticationType.LOCAL), "the configured defaults stay untouched");
+	}
+
+	@Test
+	public void userProfile_shouldSendTheConfiguredActionUrlsOnly() {
+		SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken("jnovak", "secret"));
+		Mockito.when(userProfileCustomizers.orderedStream()).thenAnswer(invocation -> Stream.empty());
+
+		Assertions.assertEquals(Map.of(), providerSentFor(new ProfileMetadata()).getActionUrls(), "no action URL by default");
+
+		ProfileMetadata link = new ProfileMetadata();
+		link.getProvider().setName(ProviderName.LINK);
+		Assertions.assertEquals(Map.of(), providerSentFor(link).getActionUrls());
+
+		ProfileMetadata own = new ProfileMetadata();
+		own.getProvider().getActionUrls().put("CONFIGURE_TOTP", "https://kc.example.com/totp");
+		Assertions.assertEquals(Map.of("CONFIGURE_TOTP", "https://kc.example.com/totp"), providerSentFor(own).getActionUrls());
+
+		ProfileMetadata noProvider = new ProfileMetadata();
+		noProvider.setProvider(null);
+		Assertions.assertNull(providerSentFor(noProvider));
+	}
+
+	private ProfileMetadata.Provider providerSentFor(ProfileMetadata configured) {
+		Mockito.when(authenticationProperties.getProfile()).thenReturn(configured);
+		return authenticationController.userProfile().getMetadata().getProvider();
+	}
+
+	@Test
+	public void userProfile_shouldFail_whenNoUserIsAuthenticated() {
+		Assertions.assertThrows(IllegalStateException.class, () -> authenticationController.userProfile());
 	}
 
 	private static ClientProperties mockCommonClientSelfconfiguration() {

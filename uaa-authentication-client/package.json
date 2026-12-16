@@ -48,10 +48,10 @@
     "@com.mgmtp.a12.client/typescript-fsa-redux-5-compat": "^1.0.0"
   },
   "devDependencies": {
-    "@com.mgmtp.a12.utils/utils-connector": "9.0.4",
-    "@com.mgmtp.a12.utils/utils-localization": "8.1.0",
-    "@com.mgmtp.a12.utils/utils-localization-react": "8.1.0",
-    "@com.mgmtp.a12.utils/utils-logging": "7.1.0",
+    "@com.mgmtp.a12.utils/utils-connector": "9.0.5",
+    "@com.mgmtp.a12.utils/utils-localization": "8.1.1",
+    "@com.mgmtp.a12.utils/utils-localization-react": "8.1.1",
+    "@com.mgmtp.a12.utils/utils-logging": "7.1.1",
     "@com.mgmtp.a12.widgets/widgets-core": "39.0.3",
     "@microsoft/api-extractor": "7.55.2",
     "@testing-library/dom": "^10.4.1",
@@ -89,5 +89,5 @@
     "THIRD_PARTY_NOTICES",
     "licenses"
   ],
-  "version": "10.1.0-SNAPSHOT"
+  "version": "10.1.2-SNAPSHOT"
 }

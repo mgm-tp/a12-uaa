@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 == Production-ready
 This is the guide to build production-ready apps with UAA.
 It proposes the best practices and explains things you can do for secure and reliable applications, therefore, read this early and often especially when you consider going live a production.
@@ -50,7 +37,8 @@ In case you use Nginx for that then follow https://enable-cors.org/server_nginx.
 === HTTP Request headers
 * UAA token is generated with signing, encryption and UserDetails serialization.
 Therefore, it’s possible that the generated token will reach beyond the limit of header size of web server (Eg: nginx: 4k-8k, Apache: 8k,...).
-Please configure your web server in case you encounter the issue of header size is too big (HTTP Error 431).
+Consider enabling `mgmtp.a12.uaa.authentication.jwt.token-compression.enabled` to reduce it, see <<token-generation-header-size, token size>>
+or if it cannot help eventually, please configure your web server in case you encounter the issue of header size is too big (HTTP Error 431).
 
 [NOTE]
 ====

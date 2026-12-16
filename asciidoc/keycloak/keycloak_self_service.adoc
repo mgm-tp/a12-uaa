@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
+[[keycloak-self-service]]
+=== Self-Service Realm Baseline
+
+Self-service means that users manage their own account without an administrator: they register, reset a forgotten password, change their data, email and password, set up two-factor authentication and delete their account.
+A12 delegates all of it to Keycloak.
+The application needs no own screen for it: registration and password reset happen on the login page, everything else is a Keycloak action that the user profile starts, see <<user-profile-idp-recipes>>.
+
+What users may do is decided by the realm.
+The realm files shipped with UAA are minimal demo realms and leave most of these switches off.
+This section lists the switches a project enables for self-service.
+
+[[keycloak-self-service-switches]]
+==== Realm switches
+
+All switches are realm settings, in the Admin Console under *Realm settings* unless noted, and the matching attribute of a realm export.
+
+[cols="2,2,3"]
+|===
+|Switch (realm attribute) |Recommended |Effect
+
+|User registration (`registrationAllowed`)
+|on, if users may sign up themselves
+|The login page shows a *Register* link.
+
+|Email as username (`registrationEmailAsUsername`)
+|as the project needs
+|The registration form has no username field; the email is the username.
+
+|Forgot password (`resetPasswordAllowed`)
+|on
+|The login page shows *Forgot password?*; Keycloak sends a reset link by email. Needs SMTP.
+
+|Verify email (`verifyEmail`)
+|on
+|Users confirm their email address by a link after registration and after an email change. Needs SMTP.
+
+|Login with email (`loginWithEmailAllowed`)
+|as the project needs
+|Users may log in with their email instead of the username.
+
+|Duplicate emails (`duplicateEmailsAllowed`)
+|off
+|Keeps the email unique, so it can identify a user.
+
+|Edit username (`editUsernameAllowed`)
+|off
+|Keeps users from renaming themselves. A12 identifies a user by the username, e.g. User Management and the ownership of personal access tokens.
+
+|Brute force detection (`bruteForceProtected`), under *Security defenses*
+|on
+|Locks an account temporarily after failed logins.
+
+|Email (`smtpServer`), under *Email*
+|configured
+|The mail server for password reset, email verification and email change. For local development, a mail catcher container is enough. Keep its password in a vault, see <<keycloak>> "SMTP Server".
+|===
+
+[[keycloak-self-service-actions]]
+==== Required actions
+
+The actions that the user profile starts are Keycloak required actions, under *Authentication* -> *Required actions*.
+An action runs only when it is enabled there; the user profile does not know the realm and offers a section of the configuration either way.
+
+[cols="2,2,3"]
+|===
+|Required action (id) |Profile section |Notes
+
+|Update Profile (`UPDATE_PROFILE`)
+|built-in `info`
+|Enabled by default in Keycloak.
+
+|Update Password (`UPDATE_PASSWORD`)
+|built-in `password`
+|Enabled by default in Keycloak.
+
+|Update Email (`UPDATE_EMAIL`)
+|recipe *Email*
+|A supported Keycloak feature since 26.4, enabled per realm, and it needs *Verify email*; before 26.4, the preview feature `update-email` (start option `--features=update-email`).
+With it, `UPDATE_PROFILE` no longer changes the email, and Keycloak changes the address only after the user opened the link sent to the new one.
+
+|Configure OTP (`CONFIGURE_TOTP`)
+|recipe *Two-factor authentication*
+|Enabled by default in Keycloak.
+
+|WebAuthn Register (`webauthn-register`), WebAuthn Register Passwordless (`webauthn-register-passwordless`)
+|like *Two-factor authentication*
+|Security keys and passkeys.
+
+|Delete Account (`delete_account`)
+|recipe *Account deletion*
+|Disabled by default. Besides enabling it, grant the client role `delete-account` of the client `account` to the users, best by adding it to the default roles of the realm (*Realm settings* -> *User registration* -> *Default roles*).
+
+|Verify Email (`VERIFY_EMAIL`)
+|none
+|Run by Keycloak itself when `verifyEmail` is on.
+|===

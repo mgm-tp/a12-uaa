@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 === Other Security Aspects
 Authentication module covers also security aspects which are not tightly bound to the Authentication
 
@@ -171,18 +158,135 @@ For each data we need we always provide:
 - memory data which is suitable for single instance running application.
 - cache region using Spring caching abstraction (default cache manager) for Production, Cluster environment.
 
-It's responsibility of the project to configure caching correctly so that UAA can work across different instances. UAA does not provide any persistence layer.
+UAA does not provide any persistence layer and does not declare caches itself. With A12 Data Services 39.1.1 and later
+the caches are supplied by Data Services - internal Infinispan configuration (`infinispan-internal-ds-caches.xml` in
+`dataservices-core`). Without Data Services, or with an older version, the project configures the caches so that UAA
+can work across different instances.
 
-Here is the example for JSR-107 cache implementation in spring boot application. 
+===== Which caches UAA needs
+
+The caches UAA requests depend on which features are enabled. They are listed below, grouped by the feature that
+requests them.
+
+[cols="2,3,1", options="header"]
+|===
+| Cache | Requested when | Shared across nodes
+
+| `tokenCache`, `codeChallengeCache`, `codeCache`, `tokenHintCache`
+| `mgmtp.a12.uaa.authentication.cached-token-storage.enabled=true`
+| yes
+
+| `samlJwtTokenCache`, `samlLogoutRequestCache`, `samlAuthenticationRequestCache`, `authorizationCodeCache`
+| SAML authentication enabled
+| yes
+
+| `patTokenCache`
+| personal access token cached storage enabled
+| yes
+
+| `roleMapping`
+| role mapping (principal extension) used
+| yes
+|===
+
+In addition, when Keycloak-backed personal access tokens are used, UAA requests the cache
+`keycloakUserRecordCache` to avoid a Keycloak Admin API round-trip per request. Its name is configurable via
+`mgmtp.a12.uaa.authentication.pat.keycloak.user-record-cache-name`. On a lenient cache provider a missing cache only
+logs a warning and UAA queries Keycloak directly. On a strict provider such as Infinispan a missing cache fails startup
+with `ISPN000436`, so declare it whenever `uaa-authentication-pat-keycloak` is on the classpath.
+
+Two things the owning application must get right:
+
+- *Declare the caches before startup.* Some cache providers create an unknown cache on demand, but
+  strict ones (for example Infinispan) fail when a requested cache is not declared. A missing cache then
+  prevents UAA from starting, or fails on first use, depending on the provider.
+- *Share entries across nodes when running clustered.* These caches hold authentication state that UAA
+  reads back on any node. A cache that keeps entries node-local (for example an invalidation-only
+  topology) causes intermittent, silent authentication failures across instances. Pick a topology that
+  makes entries written on one node visible on the others, and a time-to-live matched to your token and
+  code lifetimes.
+
+===== Example (JSR-107 / Spring Boot)
 
 Configure following properties.
 [source, properties]
 ----
 spring.cache.type=jcache
 spring.cache.jcache.provider=org.ehcache.jsr107.EhcacheCachingProvider
-spring.cache.cache-names=tokenCache,authorizationCodeCache,samlLogoutRequestCache,roleMapping,codeChallengeCache,codeCache,tokenHintCache,samlAuthenticationRequestCache,samlJwtTokenCache
+spring.cache.cache-names=tokenCache,authorizationCodeCache,samlLogoutRequestCache,codeChallengeCache,codeCache,tokenHintCache,samlAuthenticationRequestCache,samlJwtTokenCache,patTokenCache,roleMapping
 mgmtp.a12.uaa.authentication.cached-token-storage.enabled=true
----- 
-  
+----
+
 https://docs.spring.io/spring-boot/docs/current/reference/html/spring-boot-features.html#boot-features-caching[Spring boot documentation]
-  
+
+===== Example (Infinispan)
+
+When UAA runs inside an application whose cache provider is Infinispan and that is not based on A12 Data
+Services, or that changes the values Data Services supplies, declare the UAA caches in the Infinispan configuration. Use `replicated-cache` so entries are visible on
+every node; for a single-node setup without a `<transport>` use `local-cache` instead. Only declare the
+caches for the features you actually use -- see the comments below. `lifespan` is in milliseconds and the
+values here are examples: calibrate them against your token and code lifetimes. `max-count` is an example
+too and depends on the deployment plan (expected load and the configured number of nodes); size it
+accordingly.
+
+[source, xml]
+----
+<cache-container>
+    <transport cluster="my-app-cluster" stack="tcp-dns"/>
+
+    <!-- Cached token storage: required when
+         mgmtp.a12.uaa.authentication.cached-token-storage.enabled=true -->
+    <replicated-cache name="tokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- match to the configured token lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="codeChallengeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="codeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="tokenHintCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- SAML: only when the SAML authentication type is used -->
+    <replicated-cache name="samlJwtTokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- match to the configured token lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="samlLogoutRequestCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="samlAuthenticationRequestCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+    <replicated-cache name="authorizationCodeCache" statistics="true">
+        <expiration lifespan="300000"/>
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Personal access tokens: only when PAT cached storage is enabled -->
+    <replicated-cache name="patTokenCache" statistics="true">
+        <expiration lifespan="1800000"/> <!-- how long a token lookup is reused; not the PAT lifetime -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Role mapping: only when role mapping (principal extension) is used -->
+    <replicated-cache name="roleMapping" statistics="true">
+        <memory max-count="1000"/>
+    </replicated-cache>
+
+    <!-- Keycloak-backed PAT: required on Infinispan whenever
+         uaa-authentication-pat-keycloak is on the classpath -->
+    <replicated-cache name="keycloakUserRecordCache" statistics="true">
+        <expiration lifespan="30000"/> <!-- short: window in which a Keycloak role change is not yet effective -->
+        <memory max-count="1000"/>
+    </replicated-cache>
+</cache-container>
+----

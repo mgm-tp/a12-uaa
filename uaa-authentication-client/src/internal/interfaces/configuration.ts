@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 import { Dispatch, Middleware, Reducer, Store } from "redux";
 import {
 	SigninPopupArgs,
@@ -288,7 +261,7 @@ export interface UaaOidcConfiguration extends UaaCommonConfiguration {
 	 */
 	readonly currentUserUrl?: string;
 	/**
-	 * Sets the credentials for fetch requests to OIDC/Oauth2 provider (default: “same-origin�?).
+	 * Sets the credentials for fetch requests to OIDC/Oauth2 provider (default: "same-origin").
 	 * (eg: cookies to the OIDC/OAuth2 provider or if you are using a proxy that requires this cookie)
 	 * Additional information please read: https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials
 	 */
@@ -306,6 +279,22 @@ export interface UaaOidcClient extends UaaCommonClient {
 	 * Login method, you eed to call when you want to login.
 	 */
 	readonly login: (signinArgs?: SigninRedirectArgs | SigninPopupArgs) => void;
+	/**
+	 * Sends the logged-in user to the IDP with a new authorization request, e.g. with
+	 * `{ extraQueryParams: { kc_action: "UPDATE_PASSWORD" } }` for a Keycloak application-initiated action.
+	 * Unlike {@link UaaOidcClient.login}, it leaves the authentication state as it is; the user comes back through the
+	 * login callback. Always a full-page redirect, also when popup authentication is configured.
+	 *
+	 * @returns rejects when the redirect cannot be started
+	 */
+	readonly redirectToIdp?: (signinArgs?: SigninRedirectArgs) => Promise<void>;
+	/**
+	 * Silently renews the access token with the refresh-token grant, so data loaded afterwards reflects changes made at
+	 * the IDP (e.g. an email changed in the account console) instead of the stale claims of the previous token.
+	 *
+	 * @returns resolves when the token was renewed; rejects when no valid IDP session remains
+	 */
+	readonly renewToken?: () => Promise<void>;
 	/**
 	 * This has to be called after the redirection callback from IDP after successfully login.
 	 */

@@ -1,35 +1,12 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.jwt.integration.jwt;
+
+import java.text.ParseException;
+import java.util.List;
+import java.util.stream.IntStream;
 
 import jakarta.inject.Inject;
 
@@ -39,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import com.mgmtp.a12.uaa.authentication.AuthenticationProperties;
@@ -46,6 +25,7 @@ import com.mgmtp.a12.uaa.authentication.internal.UAASpringJsonHandler;
 import com.mgmtp.a12.uaa.authentication.jwt.JwtTokenData;
 import com.mgmtp.a12.uaa.authentication.jwt.JwtTokenStorage;
 import com.mgmtp.a12.uaa.authentication.jwt.encryption.internal.BypassingEncoder;
+import com.mgmtp.a12.uaa.authentication.jwt.encryption.internal.DeflateEncoder;
 import com.mgmtp.a12.uaa.authentication.jwt.encryption.internal.HuffmanEncoder;
 import com.mgmtp.a12.uaa.authentication.jwt.integration.TestExtendedJacksonModule;
 import com.mgmtp.a12.uaa.authentication.jwt.internal.JwtTokenGenerator;
@@ -54,8 +34,11 @@ import com.mgmtp.a12.uaa.authentication.jwt.internal.SimpleJwtTokenStorage;
 import com.mgmtp.a12.uaa.authentication.principal.internal.serialization.UAAUserJacksonModule;
 import com.mgmtp.a12.uaa.authentication.utils.TokenTester;
 import com.mgmtp.a12.uaa.authentication.utils.UserDataCreator;
+import com.nimbusds.jose.CompressionAlgorithm;
+import com.nimbusds.jose.JWEObject;
 
 @ExtendWith(SpringExtension.class)
+@SuppressWarnings("removal")
 public class JwtTokenSupportTest {
 
 	@Inject
@@ -83,6 +66,22 @@ public class JwtTokenSupportTest {
 	@Inject
 	@Qualifier(value = "bypassingEncoderJwtTokenGeneratorSupport25false")
 	private JwtTokenGenerator bypassingEncoderJwtTokenGenerator25False;
+
+	@Inject
+	@Qualifier(value = "compressedTokenJwtTokenGeneratorSupport100false")
+	private JwtTokenGenerator compressedTokenJwtTokenGenerator100False;
+
+	@Inject
+	@Qualifier(value = "compressedTokenJwtTokenGeneratorSupport100true")
+	private JwtTokenGenerator compressedTokenJwtTokenGenerator100True;
+
+	@Inject
+	@Qualifier(value = "compressedTokenJwtTokenVerifierSupport500false")
+	private JwtTokenVerifier compressedTokenJwtTokenVerifier500False;
+
+	@Inject
+	@Qualifier(value = "compressedTokenJwtTokenVerifierSupport500true")
+	private JwtTokenVerifier compressedTokenJwtTokenVerifier500True;
 
 	@Inject
 	@Qualifier(value = "huffmanEncoderJwtTokenVerifierSupport500false")
@@ -209,8 +208,73 @@ public class JwtTokenSupportTest {
 			jwtTokenStorage, 2, true, false);
 	}
 
+	@Test
+	public void tokenIsRejectedWhenTokenCompressionIsSwitched() {
+		// the claims are decoded with the configured data encoder only, so switching token compression invalidates issued tokens
+		String compressedToken = compressedTokenJwtTokenGenerator100False.generateToken(UserDataCreator.createUser("test1", "password")).getToken();
+		Assertions.assertThrows(RuntimeException.class, () -> huffmanEncoderJwtTokenVerifier500False.unpackToken(compressedToken));
+		String huffmanToken = huffmanEncoderJwtTokenGenerator100False.generateToken(UserDataCreator.createUser("test1", "password")).getToken();
+		Assertions.assertThrows(RuntimeException.class, () -> compressedTokenJwtTokenVerifier500False.unpackToken(huffmanToken));
+	}
+
+	@Test
+	public void compressedTokenWithNoUserStoringDeserialization() throws ParseException {
+		TokenTester.checkTokenData(compressedTokenJwtTokenGenerator100False, compressedTokenJwtTokenVerifier500False, false);
+		String token = compressedTokenJwtTokenGenerator100False.generateToken(UserDataCreator.createUser("test1", "password")).getToken();
+		Assertions.assertEquals(CompressionAlgorithm.DEF, JWEObject.parse(token).getHeader().getCompressionAlgorithm());
+	}
+
+	@Test
+	public void compressedTokenWithUserStoringDeserialization() throws ParseException {
+		TokenTester.checkTokenData(compressedTokenJwtTokenGenerator100True, compressedTokenJwtTokenVerifier500True, true);
+		String token = compressedTokenJwtTokenGenerator100True.generateToken(UserDataCreator.createUser("test1", "password")).getToken();
+		Assertions.assertEquals(CompressionAlgorithm.DEF, JWEObject.parse(token).getHeader().getCompressionAlgorithm());
+	}
+
+	@Test
+	public void uncompressedTokenHasNoCompressionHeader() throws ParseException {
+		String token = bypassingEncoderJwtTokenGenerator100False.generateToken(UserDataCreator.createUser("test1", "password")).getToken();
+		Assertions.assertNull(JWEObject.parse(token).getHeader().getCompressionAlgorithm());
+	}
+
+	@Test
+	public void compressedTokenIsSmallerForManyAuthorities() {
+		List<GrantedAuthority> authorities = IntStream.range(0, 200)
+			.<GrantedAuthority>mapToObj(index -> new SimpleGrantedAuthority("Document_Read_Access_Right_" + index))
+			.toList();
+		UserDataCreator.CustomUser user = new UserDataCreator.CustomUser("test1", "password", authorities, UserDataCreator.createTestSubData());
+
+		String uncompressedToken = bypassingEncoderJwtTokenGenerator100False.generateToken(user).getToken();
+		String compressedToken = compressedTokenJwtTokenGenerator100False.generateToken(user).getToken();
+
+		Assertions.assertTrue(compressedToken.length() * 3 < uncompressedToken.length(),
+			"Compressed token [%d] should be much smaller than uncompressed token [%d]".formatted(compressedToken.length(), uncompressedToken.length()));
+		JwtTokenData unpackedTokenData = compressedTokenJwtTokenVerifier500False.unpackToken(compressedToken);
+		Assertions.assertEquals(authorities.size(), unpackedTokenData.getAuthorities().size());
+	}
+
 	@Configuration
 	static class TestConfig {
+
+		@Bean("compressedTokenJwtTokenGeneratorSupport100false")
+		public JwtTokenGenerator createCompressedTokenJwtTokenGeneratorSupport100false() {
+			return TokenTester.getJwtTokenGeneratorSupport(new DeflateEncoder(), 100, false, true);
+		}
+
+		@Bean("compressedTokenJwtTokenVerifierSupport500false")
+		public JwtTokenVerifier createCompressedTokenJwtTokenVerifierSupport500false() {
+			return TokenTester.getJwtTokenVerifierSupport(new DeflateEncoder(), 500, false);
+		}
+
+		@Bean("compressedTokenJwtTokenGeneratorSupport100true")
+		public JwtTokenGenerator createCompressedTokenJwtTokenGeneratorSupport100true() {
+			return TokenTester.getJwtTokenGeneratorSupport(new DeflateEncoder(), 100, true, true);
+		}
+
+		@Bean("compressedTokenJwtTokenVerifierSupport500true")
+		public JwtTokenVerifier createCompressedTokenJwtTokenVerifierSupport500true() {
+			return TokenTester.getJwtTokenVerifierSupport(new DeflateEncoder(), 500, true);
+		}
 
 		@Bean("huffmanEncoderJwtTokenGeneratorSupport100false")
 		public JwtTokenGenerator createHuffmanEncoderJwtTokenGeneratorSupport100false() {

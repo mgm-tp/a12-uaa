@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.client.rest;
 
 import java.io.IOException;
@@ -54,6 +27,7 @@ import com.mgmtp.a12.uaa.client.rest.auth.internal.store.AtomicAuthorizationData
 import com.mgmtp.a12.uaa.client.rest.auth.internal.store.DelegatingAuthorizationDataStore;
 import com.mgmtp.a12.uaa.client.rest.auth.internal.store.PersistingAuthorizationDataStore;
 import com.mgmtp.a12.uaa.client.rest.auth.internal.store.ThreadLocalAuthorizationDataStore;
+import com.mgmtp.a12.uaa.client.rest.auth.token.internal.RefreshTokenScheduler;
 import com.mgmtp.a12.uaa.client.rest.auth.token.internal.TokenType;
 import com.mgmtp.a12.uaa.client.rest.auth.token.internal.UAACertificateTokenAcquirer;
 import com.mgmtp.a12.uaa.client.rest.auth.token.internal.jwt.JwtTokenRefresher;
@@ -74,16 +48,38 @@ import com.mgmtp.a12.uaa.client.rest.config.properties.UAARestClientProperties;
 
 public final class UAARestClientInterceptorFactory {
 
+	/**
+	 * Creates a stand-alone authorization interceptor.
+	 * <p>
+	 * The interceptor renews its token on a scheduler thread of its own, and this method returns no handle to stop it, so
+	 * that thread lives until the JVM ends. That is fine for a client the application keeps for its whole runtime. An
+	 * application that creates clients repeatedly should use
+	 * {@link #createAuthorizationInterceptorWithCaching(UAARestClientProperties, CacheManager, CacheNameMapper...)}
+	 * instead and close the configuration it returns.
+	 */
 	public static ClientHttpRequestInterceptor createAuthorizationInterceptor(UAARestClientProperties configuration) {
 		return createAuthorizationInterceptorWithCaching(configuration, null, new CacheNameMapper[] {}).getAuthorizationInterceptor();
 
 	}
 
+	/**
+	 * Creates an authorization interceptor together with the caching infrastructure of a UAA REST client.
+	 * <p>
+	 * The returned configuration owns the token renewal of this client, which runs on a scheduler thread of its own. A
+	 * client that the application keeps for its whole runtime needs no further handling. An application that creates
+	 * clients repeatedly should close the configuration of a client it no longer uses, because each client keeps its own
+	 * thread until it is closed. With the Spring Boot autoconfiguration this is taken care of: the configuration is
+	 * closed together with the application context. Closing one configuration never affects the token renewal of another
+	 * UAA REST client in the same JVM.
+	 * @return the authorization configuration of the client, closeable once the client is no longer used.
+	 */
 	public static UAARestClientAuthorizationConfig createAuthorizationInterceptorWithCaching(UAARestClientProperties configuration, CacheManager cacheManager,
 		CacheNameMapper... cacheNameMappers) {
 		AuthorizationInterceptor authorizationInterceptor;
 		CacheInterceptor cacheInterceptor = null;
 		CacheService cacheService = null;
+
+		RefreshTokenScheduler refreshTokenScheduler = new RefreshTokenScheduler();
 
 		try {
 			AuthenticationHandler authHandler;
@@ -93,7 +89,8 @@ public final class UAARestClientInterceptorFactory {
 				authorizationDataStore = AuthorizationDataHolder.getCredentialContext();
 			} else {
 				DelegatingAuthorizationDataStore delegatingAuthorizationDataStore = createAuthorizationDataStore(configuration);
-				RegularAuthenticationHolder regularAuthentication = configureRegularAuthentication(configuration, delegatingAuthorizationDataStore);
+				RegularAuthenticationHolder regularAuthentication =
+					configureRegularAuthentication(configuration, delegatingAuthorizationDataStore, refreshTokenScheduler);
 				authHandler = regularAuthentication.authenticationHandler;
 				regularAuthentication.persistingDataStore.ifPresent(delegatingAuthorizationDataStore::addAuthorizationStore);
 				authorizationDataStore = delegatingAuthorizationDataStore;
@@ -106,11 +103,15 @@ public final class UAARestClientInterceptorFactory {
 				cacheService = new CacheService(authorizationDataStore, cacheManager, Arrays.asList(cacheNameMappers));
 				cacheInterceptor = new CacheInterceptor(cacheService);
 			}
-		} catch (IOException e) {
+		} catch (IOException | RuntimeException e) {
+			refreshTokenScheduler.close();
+			if (e instanceof RuntimeException runtimeException) {
+				throw runtimeException;
+			}
 			throw new IllegalStateException("Unable to load data store [%s] configured for the authentication type [%s]"
 				.formatted(configuration.getAuthorizationDataStore(), configuration.getAuthenticationType()), e);
 		}
-		return new UAARestClientAuthorizationConfig(authorizationInterceptor, cacheInterceptor, cacheService);
+		return new UAARestClientAuthorizationConfig(authorizationInterceptor, cacheInterceptor, cacheService, refreshTokenScheduler);
 	}
 
 	private static AuthenticationHandler configureDelegatedAuthentication() {
@@ -135,7 +136,7 @@ public final class UAARestClientInterceptorFactory {
 	}
 
 	private static RegularAuthenticationHolder configureRegularAuthentication(UAARestClientProperties uaaRestClientProperties,
-		AuthorizationDataStore authorizationDataStore) throws IOException {
+		AuthorizationDataStore authorizationDataStore, RefreshTokenScheduler refreshTokenScheduler) throws IOException {
 		TokenAcquirer tokenAcquirer;
 		TokenRefresher tokenRefresher;
 		TokenValidator tokenValidator;
@@ -143,21 +144,21 @@ public final class UAARestClientInterceptorFactory {
 		switch (uaaRestClientProperties.getAuthenticationType()) {
 		case SAML:
 			tokenRefresher = new JwtTokenRefresher(uaaRestClientProperties, authorizationDataStore);
-			tokenAcquirer = new UAAJwtSamlTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher);
+			tokenAcquirer = new UAAJwtSamlTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher, refreshTokenScheduler);
 			tokenValidator = new JwtTokenValidator(uaaRestClientProperties.getUaaBase().getUrl());
-			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator);
+			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator, refreshTokenScheduler);
 			break;
 		case OAUTH2:
 			tokenRefresher = new Oauth2TokenRefresher(uaaRestClientProperties, authorizationDataStore);
 			OidcProperties oidcProperties = uaaRestClientProperties.getAuthenticationConfiguration().getOidc();
 			if (uaaRestClientProperties.getAuthenticationConfiguration().getOidc().getClientType() == ClientType.PUBLIC) {
-				tokenAcquirer = new UAAOauth2PublicTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher);
+				tokenAcquirer = new UAAOauth2PublicTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher, refreshTokenScheduler);
 				tokenValidator = new Oauth2TokenValidator(oidcProperties.getPublicClient());
 			} else {
-				tokenAcquirer = new UAAOauth2ConfidentialTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher);
+				tokenAcquirer = new UAAOauth2ConfidentialTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher, refreshTokenScheduler);
 				tokenValidator = new Oauth2TokenValidator(oidcProperties.getConfidentialClient());
 			}
-			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator);
+			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator, refreshTokenScheduler);
 			break;
 		case CERTIFICATE:
 			tokenAcquirer = new UAACertificateTokenAcquirer(uaaRestClientProperties.getAuthenticationConfiguration().getCertificate().getKeyStore());
@@ -167,17 +168,18 @@ public final class UAARestClientInterceptorFactory {
 			break;
 		default:
 			tokenRefresher = new JwtTokenRefresher(uaaRestClientProperties, authorizationDataStore);
-			tokenAcquirer = new LoginEndpointTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher);
+			tokenAcquirer = new LoginEndpointTokenAcquirer(uaaRestClientProperties, authorizationDataStore, tokenRefresher, refreshTokenScheduler);
 			tokenValidator = new JwtTokenValidator(uaaRestClientProperties.getUaaBase().getUrl());
-			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator);
+			persistingDataStore = createPersistingDataStore(uaaRestClientProperties, tokenRefresher, tokenValidator, refreshTokenScheduler);
 		}
 
-		AuthenticationHandler authHandler = new SingleThreadAuthenticationHandler(uaaRestClientProperties, authorizationDataStore, tokenAcquirer);
+		AuthenticationHandler authHandler =
+			new SingleThreadAuthenticationHandler(uaaRestClientProperties, authorizationDataStore, tokenAcquirer, refreshTokenScheduler);
 		return new RegularAuthenticationHolder(authHandler, persistingDataStore);
 	}
 
 	private static Optional<PersistingAuthorizationDataStore> createPersistingDataStore(UAARestClientProperties configuration, TokenRefresher tokenRefresher,
-		TokenValidator tokenValidator) throws IOException {
+		TokenValidator tokenValidator, RefreshTokenScheduler refreshTokenScheduler) throws IOException {
 
 		return Optional
 			.of(configuration)
@@ -190,7 +192,7 @@ public final class UAARestClientInterceptorFactory {
 						.formatted(config.getAuthorizationDataStore()), e);
 				}
 			})
-			.map(path -> new PersistingAuthorizationDataStore(path, tokenRefresher, tokenValidator));
+			.map(path -> new PersistingAuthorizationDataStore(path, tokenRefresher, tokenValidator, refreshTokenScheduler));
 	}
 
 	public static ClientHttpRequestInterceptor createAcceptHeaderInterceptor() {

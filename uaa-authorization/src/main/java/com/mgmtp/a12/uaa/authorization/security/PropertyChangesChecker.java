@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authorization.security;
 
 import java.util.Collection;
@@ -70,7 +43,7 @@ import com.mgmtp.a12.uaa.authorization.property.internal.UaaNotationConverter;
 public class PropertyChangesChecker {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(PropertyChangesChecker.class);
-	private static Javers JAVERS;
+	private Javers javers;
 
 	@Inject
 	private AuthorizationDefinitionRepository authorizationDefinitionRepository;
@@ -89,36 +62,33 @@ public class PropertyChangesChecker {
 
 	@PostConstruct
 	public void initJavers() {
-		JAVERS = Optional.ofNullable(JAVERS).orElseGet(() -> {
-			JaversBuilder javersBuilder = JaversBuilder.javers()
-				.withListCompareAlgorithm(ListCompareAlgorithm.LEVENSHTEIN_DISTANCE)
-				.registerObjectHasher(HashCodeObjectHasher.class)
-				.withPrettyPrint(true);
-			ClassPathScanningCandidateComponentProvider provider = new ClassPathScanningCandidateComponentProvider(false);
-			provider.addIncludeFilter(new AnnotationTypeFilter(Entity.class));
-			packagesToScan.stream()
-				.map(packagename -> provider.findCandidateComponents(packagename))
-				.flatMap(Collection::stream)
-				.forEach(entity -> {
-					String beanClassName = entity.getBeanClassName();
-					try {
-						//all JPA entities needs to be registered as value objects otherwise path calculation is not working well
-						javersBuilder.registerValueObject(Thread.currentThread().getContextClassLoader().loadClass(beanClassName));
-					} catch (ClassNotFoundException e) {
-						LOGGER.warn("Unable to load class [{}]", beanClassName);
-					}
-					LOGGER.debug("Found entity: [{}], registering to JAVERS as value object", beanClassName);
-				});
+		JaversBuilder javersBuilder = JaversBuilder.javers()
+			.withListCompareAlgorithm(ListCompareAlgorithm.LEVENSHTEIN_DISTANCE)
+			.registerObjectHasher(HashCodeObjectHasher.class)
+			.withPrettyPrint(true);
+		ClassPathScanningCandidateComponentProvider provider = new ClassPathScanningCandidateComponentProvider(false);
+		provider.addIncludeFilter(new AnnotationTypeFilter(Entity.class));
+		packagesToScan.stream()
+			.map(packagename -> provider.findCandidateComponents(packagename))
+			.flatMap(Collection::stream)
+			.forEach(entity -> {
+				String beanClassName = entity.getBeanClassName();
+				try {
+					//all JPA entities needs to be registered as value objects otherwise path calculation is not working well
+					javersBuilder.registerValueObject(Thread.currentThread().getContextClassLoader().loadClass(beanClassName));
+				} catch (ClassNotFoundException e) {
+					LOGGER.warn("Unable to load class [{}]", beanClassName);
+				}
+				LOGGER.debug("Found entity: [{}], registering to JAVERS as value object", beanClassName);
+			});
 
-			propertyComparators.orElse(Collections.emptyList())
-				.forEach(comparator -> {
-					Class<?>[] resolveTypeArguments = GenericTypeResolver.resolveTypeArguments(comparator.getClass(), CustomPropertyComparator.class);
-					Class<Object> type = (Class<Object>) resolveTypeArguments[0];
-					javersBuilder.registerCustomType(type, comparator);
-				});
-			return javersBuilder.build();
-
-		});
+		propertyComparators.orElse(Collections.emptyList())
+			.forEach(comparator -> {
+				Class<?>[] resolveTypeArguments = GenericTypeResolver.resolveTypeArguments(comparator.getClass(), CustomPropertyComparator.class);
+				Class<Object> type = (Class<Object>) resolveTypeArguments[0];
+				javersBuilder.registerCustomType(type, comparator);
+			});
+		javers = javersBuilder.build();
 	}
 
 	public boolean checkPropertyPermissionForChanges(Object persistedResource, Object updatedResource, PropertyPermission passedPermission) {
@@ -136,9 +106,9 @@ public class PropertyChangesChecker {
 			}
 		}
 
-		Diff diff = JAVERS.compare(persistedResource, updatedResource);
+		Diff diff = javers.compare(persistedResource, updatedResource);
 		List<Change> changes = diff.getChanges();
-		Set<String> javersPathsChange = JAVERS.processChangeList(changes, new ResourceChangeLog(propertyChangeConverters));
+		Set<String> javersPathsChange = javers.processChangeList(changes, new ResourceChangeLog(propertyChangeConverters));
 		Set<String> pathChanges = UaaNotationConverter.convertToUaaNotation(javersPathsChange);
 
 		Set<String> writeRights = propertyRights.stream()

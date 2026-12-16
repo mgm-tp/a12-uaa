@@ -1,110 +1,110 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.saml.internal;
 
-import java.util.Collection;
+import java.util.List;
 
-import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
 
-import org.apache.commons.lang3.StringUtils;
-import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import com.mgmtp.a12.uaa.authentication.AuthenticationProperties.Cookie.SameSite;
+import com.mgmtp.a12.uaa.authentication.internal.RedirectSupport;
 import com.mgmtp.a12.uaa.authentication.jwt.internal.CookieUtil;
 
-@ExtendWith(MockitoExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 public class SameSiteFilterTest {
 
-	private static final String COOKIE_TEST2 = "TEST2";
-	private static final String COOKIE_TEST = "TEST";
-	private static final String SCHEME_HTTP = "http";
-	private static final String SCHEME_HTTPS = "https";
+	private static final String REDIRECT_URL = "http://localhost:8080/";
 
-	@Test
-	public void checkUnsecuredConnection() throws Exception {
-		checkFilter(SameSite.STRICT, SCHEME_HTTP, true);
-		checkFilter(SameSite.LAX, SCHEME_HTTP, true);
-		checkFilter(SameSite.NONE, SCHEME_HTTP, true);
-		checkFilter(SameSite.UNSET, SCHEME_HTTP, false);
-	}
-
-	@Test
-	public void checkSecuredConnection() throws Exception {
-		checkFilter(SameSite.STRICT, SCHEME_HTTPS, true);
-		checkFilter(SameSite.LAX, SCHEME_HTTPS, true);
-		checkFilter(SameSite.NONE, SCHEME_HTTPS, true);
-		checkFilter(SameSite.UNSET, SCHEME_HTTPS, false);
-	}
-
-	private void checkFilter(SameSite value, String scheme, boolean expectedMatch) throws Exception {
-		SameSiteFilter filter = new SameSiteFilter(value);
-		MockHttpServletRequest request = prepareRequest(scheme);
-		MockHttpServletResponse response = prepareResponse(request);
-		filter.doFilter(request, response, (req, resp) -> {
-		});
-		checkCookieForSameSite(value, response, expectedMatch);
-	}
-
-	private void checkCookieForSameSite(SameSite value, HttpServletResponse response, boolean expected) {
-		Collection<String> headers = response.getHeaders(HttpHeaders.SET_COOKIE);
-		headers.forEach(cookie -> {
-			Assertions.assertEquals(expected, StringUtils.contains(cookie, value.name()));
-		});
-	}
-
-	private MockHttpServletRequest prepareRequest(String scheme) {
+	@ParameterizedTest
+	@EnumSource(value = SameSite.class, names = "UNSET", mode = EnumSource.Mode.EXCLUDE)
+	public void addsSameSiteToCookieAddedBeforeResponseIsCommitted(SameSite sameSite) throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest();
-		request.setScheme(scheme);
+		MockHttpServletResponse response = new MockHttpServletResponse();
 
-		return request;
+		new SameSiteFilter(sameSite).doFilter(request, response, (req, resp) -> {
+			HttpServletResponse httpResponse = (HttpServletResponse) resp;
+			httpResponse.addCookie(CookieUtil.createCookie(RedirectSupport.COOKIE_SUCCESS, REDIRECT_URL, null, request, true, true, 600));
+			// the SAML authentication request filter commits the response by redirecting to the IdP
+			httpResponse.sendRedirect("https://idp.example.com/sso");
+		});
+
+		assertTrue(response.isCommitted());
+		assertEquals(SameSiteFilter.toAttributeValue(sameSite), response.getCookie(RedirectSupport.COOKIE_SUCCESS).getAttribute("SameSite"));
 	}
 
-	private MockHttpServletResponse prepareResponse(HttpServletRequest request) {
-		MockHttpServletResponse response = new MockHttpServletResponse();
-		response.addCookie(CookieUtil.createCookie(COOKIE_TEST, "TEST_VALUE", null, request, false, 10));
-		response.addCookie(CookieUtil.createCookie(COOKIE_TEST2, "TEST_VALUE_2", null, request, false, 10));
+	@Test
+	public void doesNotAddSameSiteWhenUnset() throws Exception {
+		MockHttpServletResponse response = filter(SameSite.UNSET, (req, resp) -> {
+			((HttpServletResponse) resp).addCookie(new Cookie(RedirectSupport.COOKIE_SUCCESS, REDIRECT_URL));
+			((HttpServletResponse) resp).addHeader(HttpHeaders.SET_COOKIE, "TEST=value; Path=/");
+		});
 
+		assertNull(response.getCookie(RedirectSupport.COOKIE_SUCCESS).getAttribute("SameSite"));
+		assertFalse(response.getHeaders(HttpHeaders.SET_COOKIE).stream().anyMatch(header -> header.contains("SameSite")));
+	}
+
+	@Test
+	public void keepsExistingSameSiteOfCookie() throws Exception {
+		MockHttpServletResponse response = filter(SameSite.NONE, (req, resp) -> {
+			Cookie cookie = new Cookie(RedirectSupport.COOKIE_SUCCESS, REDIRECT_URL);
+			cookie.setAttribute("SameSite", "Lax");
+			((HttpServletResponse) resp).addCookie(cookie);
+		});
+
+		assertEquals("Lax", response.getCookie(RedirectSupport.COOKIE_SUCCESS).getAttribute("SameSite"));
+	}
+
+	@Test
+	public void skipsSessionCookie() throws Exception {
+		MockHttpServletResponse response = filter(SameSite.NONE, (req, resp) -> {
+			((HttpServletResponse) resp).addCookie(new Cookie("JSESSIONID", "123"));
+			((HttpServletResponse) resp).addHeader(HttpHeaders.SET_COOKIE, "JSESSIONID=456; Path=/");
+		});
+
+		assertNull(response.getCookie("JSESSIONID").getAttribute("SameSite"));
+		assertFalse(response.getHeaders(HttpHeaders.SET_COOKIE).stream().anyMatch(header -> header.contains("SameSite")));
+	}
+
+	@Test
+	public void addsSameSiteToSetCookieHeaderOnce() throws Exception {
+		MockHttpServletResponse response = filter(SameSite.NONE, (req, resp) -> {
+			((HttpServletResponse) resp).addHeader(HttpHeaders.SET_COOKIE, "TEST=value; Path=/; Secure");
+			((HttpServletResponse) resp).addHeader(HttpHeaders.SET_COOKIE, "TEST2=value; Path=/; samesite=Strict");
+			((HttpServletResponse) resp).addHeader(HttpHeaders.LOCATION, "/somewhere");
+		});
+
+		// MockHttpServletResponse re-renders Set-Cookie headers, hence the normalized "SameSite" spelling of TEST2
+		assertEquals(List.of("TEST=value; Path=/; Secure; SameSite=None", "TEST2=value; Path=/; SameSite=Strict"),
+			response.getHeaders(HttpHeaders.SET_COOKIE));
+		assertEquals("/somewhere", response.getHeader(HttpHeaders.LOCATION));
+	}
+
+	@Test
+	public void doesNotModifyCookieInstanceOfCaller() throws Exception {
+		Cookie cookie = new Cookie(RedirectSupport.COOKIE_FAILURE, REDIRECT_URL);
+		filter(SameSite.STRICT, (req, resp) -> ((HttpServletResponse) resp).addCookie(cookie));
+
+		assertNull(cookie.getAttribute("SameSite"));
+	}
+
+	private MockHttpServletResponse filter(SameSite sameSite, FilterChain chain) throws Exception {
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		new SameSiteFilter(sameSite).doFilter(new MockHttpServletRequest(), response, chain);
 		return response;
 	}
 }

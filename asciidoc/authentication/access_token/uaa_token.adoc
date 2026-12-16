@@ -1,20 +1,7 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 [[uaa-token]]
 ==== UAA Access Token
 
@@ -61,7 +48,7 @@ UAA provides a `JwtTokenService` for operations with UAA Access Token
 |`mgmtp.a12.uaa.authentication.jwt.public-key-location`          |``              |It is used for verifying token signature. It is public RSA key resource file location                                    | If you do not provide then use the default public RSA key was generating at runtime by UAA
 |`mgmtp.a12.uaa.authentication.jwt.header-name`                  |`Authorization` |Header name when token is stored in the header.                                                                          |
 |`mgmtp.a12.uaa.authentication.jwt.store-user-in-token.enabled`  |`false`         |Specify if user resolved after login should be stored in the token.                                                      |
-|`mgmtp.a12.uaa.authentication.jwt.compress-user.enabled`        |`false`         |Specify if user should be compressed before it's stored in the token.                                                    |
+|`mgmtp.a12.uaa.authentication.jwt.token-compression.enabled`    |`false`         |Compress the token with DEFLATE: the claims are encoded by `DeflateEncoder` and the payload is compressed (JWE `"zip":"DEF"`) before it is encrypted. | Recommended when users have many roles or access rights, see <<token-generation-header-size, token size>>. Takes precedence over `compress-user`. Switching it on or off invalidates all issued tokens, users have to log in again. In a cluster, all instances must run the same setting.
 |`mgmtp.a12.uaa.authentication.jwt.user-lifetime-seconds`        |``              |Specify allowed maximum time from first login until user is validated. Token refresh preserve initial login time.        |
 |`mgmtp.a12.uaa.authentication.jwt.token-endpoints.enabled`      |`true`          |Enable/disable a bunch of token related endpoints.                                                                       |
 |`mgmtp.a12.uaa.authentication.jwt.token-signature.enabled`      |`true`          |Enable/disable a creating and verifying token signature.                                                                 | You think the token encrypted is enough for securing, and do not want the size of token is too big then you can disable (it's not recommended)

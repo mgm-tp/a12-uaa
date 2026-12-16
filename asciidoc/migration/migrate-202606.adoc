@@ -1,21 +1,60 @@
-////
-SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
-Copyright (c) 2012-2026 mgm technology partners GmbH
-Dual License
-This source file is part of the mgm A12 Platform and available under a choice of two different licenses:
-1. Open-Source License – EUPL v1.2
-You may redistribute and/or modify this file under the terms of the European Union Public License, version 1.2 - see https://eupl.eu/.
-2. Commercial License
-Alternatively, you may obtain a commercial license from mgm technology partners GmbH, that permits use of this software under different terms (including support and maintenance services).
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
 
-Please contact a12-license@mgm-tp.com for more information.
-
-You must select and comply with exactly one of the above license options.
-
-Warranty Disclaimer (applies to either option)
-THIS SOFTWARE IS PROVIDED "AS IS" AND WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
-////
 === 2026.06
+
+==== 10.1.2
+
+*OAuth Discovery refinements.*
+
+* New `mgmtp.a12.uaa.authentication.oauth2.oauth-discovery.paths` setting: scopes discovery to selected
+endpoint surfaces (request path patterns, relative to the context path). When omitted, discovery
+applies to the whole security chain as before.
+* When discovery is disabled, an invalid-token `401` no longer carries a `resource_metadata` parameter
+in the `WWW-Authenticate` header. This restores the pre-upgrade response; Spring Security 7.1 had
+started adding it by default.
+
+No breaking changes in 10.1.2.
+
+===== Deprecations
+
+The deprecated items below will be removed in the next major release.
+
+====== Property `mgmtp.a12.uaa.authentication.jwt.compress-user.enabled` and `HuffmanEncoder`
+
+The property `mgmtp.a12.uaa.authentication.jwt.compress-user.enabled` and the class `com.mgmtp.a12.uaa.authentication.jwt.encryption.internal.HuffmanEncoder` it enables are deprecated.
+`HuffmanEncoder` compresses single characters only and cannot remove repeated data such as class names and access rights shared by several roles.
+UAA logs a warning on startup when the property is enabled.
+
+Use `mgmtp.a12.uaa.authentication.jwt.token-compression.enabled` instead for better compression.
+
+To switch:
+
+. Enable `mgmtp.a12.uaa.authentication.jwt.token-compression.enabled`. It takes precedence over `compress-user`.
+. Remove `mgmtp.a12.uaa.authentication.jwt.compress-user.enabled` from your configuration.
+
+Tokens issued with `HuffmanEncoder` are no longer accepted after the switch, users have to log in again. In a cluster, switch all instances at once.
+
+==== 10.1.1
+
+No breaking changes in 10.1.1.
+
+===== UAA caches are supplied by Data Services
+
+Data Services 39.1.1 (A12 2026.06-ext2) declares all UAA caches in its internal Infinispan configuration:
+`tokenCache`, `codeChallengeCache`, `codeCache`, `tokenHintCache`, `samlJwtTokenCache`, `samlLogoutRequestCache`,
+`samlAuthenticationRequestCache`, `authorizationCodeCache`, `patTokenCache`, `roleMapping` and
+`keycloakUserRecordCache`. All of them are `replicated-cache` when Data Services runs with a JGroups transport.
+
+*Required:* Only if your project runs UAA inside Data Services and declares UAA caches in its own `infinispan-caches.xml`.
+
+*Migration:* Manual. Remove the UAA caches from the project's `infinispan-caches.xml` unless you want to change
+their values. When the token lifetime is longer than 30 minutes, declare `tokenCache` (and `samlJwtTokenCache` with
+SAML) in the project's `infinispan-caches.xml` with a matching lifespan.
+
+*Result:* The project's `infinispan-caches.xml` declares only the UAA caches whose values the project changes; Data
+Services supplies the others.
 
 ==== 10.1.0
 

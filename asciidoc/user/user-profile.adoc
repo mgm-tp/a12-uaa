@@ -1,0 +1,1669 @@
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
+[[user-profile]]
+== User Profile
+
+The user profile shows the logged-in user their own data and lets them change it.
+It has two parts:
+
+* The `userProfile` endpoint of `uaa-authentication` returns the current user and the *metadata*: how the profile is presented.
+  The metadata is configured with `mgmtp.a12.uaa.authentication.profile.*`.
+* The React component `UaaProfile` of `@com.mgmtp.a12.uaa/uaa-profile-client` loads the endpoint and renders the profile.
+  The project configures it with a `ProfileConfig`.
+
+Without any configuration, the profile shows the user's name, username and email, read-only.
+Depending on the login, it also offers buttons that edit the profile or change the password at the identity provider (IDP).
+
+[[user-profile-getting-started]]
+=== Getting Started
+
+[[user-profile-getting-started-server]]
+==== Server
+
+The new endpoint is part of `uaa-authentication`:
+
+----
+GET {context-path}/uaa-authentication/userProfile
+----
+
+* It needs an authenticated user.
+* The response is `{ "user": ..., "metadata": ... }`.
+  `user` by default is the same object the `currentUser` endpoint returns so it inherits the infrastructure of <<uaa-principal-extension>>.
+* The `metadata` is kind of self-configuration for profile client UI, see <<user-profile-layers>>.
+
+[[user-profile-getting-started-client]]
+==== Client
+
+Install the package next to `@com.mgmtp.a12.uaa/uaa-authentication-client`:
+
+[source,shell]
+----
+npm install @com.mgmtp.a12.uaa/uaa-profile-client
+----
+
+Its peer dependencies are `uaa-authentication-client`, `utils-connector`, `utils-localization`, `utils-localization-react`, `utils-logging`, `widgets-core`, `react`, `react-redux`, `redux` and `styled-components`.
+
+Render the component on a page of the logged-in user:
+
+[source,tsx]
+----
+import { UaaProfile } from "@com.mgmtp.a12.uaa/uaa-profile-client";
+
+export const SettingsScreen = () => <UaaProfile />;
+----
+
+The component needs what an application with `uaa-authentication-client` already has:
+
+* The Redux store with the UAA state, provided by `react-redux`. The profile reads the authentication type and state from it.
+* The server connector that `UaaClient` registers. The default data source calls the endpoint through it, with the UAA token.
+* The `widgets-core` theme.
+
+A project passes its configuration as the `config` prop.
+
+[source,tsx]
+----
+const profileConfig: ProfileConfig = { /* ... */ };
+
+export const SettingsScreen = () => <UaaProfile config={profileConfig} />;
+----
+
+[[user-profile-getting-started-header]]
+==== Header entry
+
+UAA ships no own header entry for the profile.
+The user reaches it through the user menu of the existing `UserInfoHeader`: its `metaElement` slot, at the right end of the "Sign In as" line, takes a button that opens the profile (see <<uaa-user-info-header-meta-element>>).
+The user menu and its logout stay as they are.
+
+Give the profile a route of its own, e.g. `/profile`.
+A Keycloak action leaves the page and comes back to the address it started from, see <<user-profile-keycloak-actions-callback>>; with the active tab in the address, the user returns to the same tab.
+
+[source,tsx]
+----
+import { useSearchParams } from "react-router-dom";
+import { UaaProfile } from "@com.mgmtp.a12.uaa/uaa-profile-client";
+
+export const PROFILE_PATH = "/profile";
+
+export const ProfileScreen = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const config = useMemo(() => ({
+        ...profileConfig,
+        activeTab: searchParams.get("tab") ?? undefined,
+        onTabChange: (tab: string) => setSearchParams({ tab }, { replace: true })
+    }), [searchParams, setSearchParams]);
+    return <UaaProfile config={config} />;
+};
+----
+
+[[user-profile-concepts]]
+=== Concepts
+
+[[user-profile-structure]]
+==== UI elements: Tabs, sections and fields
+
+The profile UI is built from three kinds of entries:
+
+* A *tab* holds sections. The tab bar appears only when there is more than one tab.
+* A *section* is a box with a heading, an optional description, its fields and its buttons (dependent on <<user-profile-edit-modes>>).
+* A *field* shows value, with a label.
+
+Every entry has an identity: `id` for tabs and sections, `key` for fields.
+
+[[user-profile-edit-modes]]
+==== Edit modes
+
+Every section has one edit mode.
+
+[cols="1,4"]
+|===
+|Mode |Behavior
+
+|`in-app`
+|The section has an *Edit* button which will turn editable fields into inputs and show an action *Save* button which calls the section's `inApp.onSave`.
+
+|`deep-link`
+|The section is read-only but has a button that runs its deep link action.
+
+|`read-only`
+|Display only.
+|===
+
+See <<user-profile-section-edit-mode>> for how the mode of a section is chosen.
+
+[[user-profile-layers]]
+==== Configuration layers
+
+The profile combines three layers.
+A later layer wins over an earlier one:
+
+. The built-in defaults of `uaa-profile-client`.
+. The metadata of the `userProfile` endpoint (server).
+. The `ProfileConfig` of the project (client).
+
+Merge rules:
+
+* An entry (tab/section/field) with a known identity changes the existing entry. An entry with a new identity adds new one.
+* A property from higher layer will override entirely the one from layer below. An undefined value is filtered out, so the lower layer's value stays. null is not filtered, so it does replace.
+* Example:
++
+built-in defaults:
+
++
+ fields: [
+ {
+    key: "email",
+    label: "Email",
+    order: 500,
+    input: "email",
+    visible: true
+ }]
++
+metadata (server):
+
++
+ fields: [
+ {
+    key: "email",
+    order: 200,
+    visible: false
+ }]
+
++
+client config:
+
++
+ fields: [
+ {
+    key: "email",
+    label: "Email",
+    order: 100,
+    input: "email"
+ },
+ {
+    key: "lastName",
+    label: "Last Name",
+    order: 400
+ }]
+
++
+Final merge:
+
+ fields: [
+ {
+    key: "email",
+    label: "Email",
+    order: 100,      <---- client config wins
+    input: "email",
+    visible: false   <---- metadata wins because client config does not define
+ },
+ {                   <---- new entry added
+    key: "lastName",
+    label: "Last Name",
+    order: 400
+ }]
+
+[[user-profile-idp-provider]]
+==== IDP provider
+
+An `IdpProvider` navigates the profile client to the identity provider (IDP) by running an *IDP actions*.
+
+An *IDP actions* is mapped with an Idp link so that a provider knows where to navigate to.
+
+For example:
+
+[source,javascript]
+----
+{
+    actionUrls: [
+        {
+            "UPDATE_PROFILE": "http://localhost:9090/realms/UAARealm/account"
+        },
+        {
+            "UPDATE_PASSWORD": "http://localhost:9090/realms/UAARealm/account/account-security/signing-in"
+        }
+    ]
+}
+----
+
+A provider (`IdpProvider`) has two methods:
+
+* `supportsAction(name)` tells whether the IDP can run an action.
+  A `deep-link` section whose action is not supported shows its button disabled, with a hint on hover, see <<user-profile-deep-link>>.
+* `startIdpAction(name)` starts an action, with a full-page redirect or in a new tab.
+  It rejects when the action is not supported.
+
+UAA has three built-in providers, their names are exported as `PROVIDER_NAME`.
+
+[cols="1,4"]
+|===
+|Name |Behavior
+
+|`keycloak`
+a|
+
+* On an OAUTH2 login, it runs every action as a Keycloak action by passing action name as `signinArgs` to `oidc-client-ts` which computes the url itself. As the result, the url mapped with current action has no effect.
+* On other logins, it falls back to `link` provider.
+
+|`link`
+|If an action maps with an url, the provider simply opens that page. As the result, it supports all actions (`supportsAction(name)` is always true).
+
+|`none`
+|Supports no action.
+|===
+
+Which provider is active:
+
+. The one named by `provider.name`: the client configuration wins over the server metadata, which defaults to `keycloak`.
+. Without a name, `keycloak` on an OAUTH2 login and `none` otherwise.
+. `customizeProvider` can change or replace it, see <<user-profile-custom-provider>>.
+
+The active provider is located in `ctx.idp` everywhere.
+See <<user-profile-idp>> for its settings and the Keycloak actions.
+
+[[user-profile-order]]
+==== Order and visibility
+
+* Entries (tab/section/field) are sorted by `order`, ascending.
+  Entries without an `order` come after all others, in the order they are declared.
+  The built-ins use steps of 100, so a project can place its entries between them.
+* `visible: false` removes an entry.
+  A function `+(ctx) => boolean+` decides at runtime, e.g. by role: `+visible: ctx => ctx.hasRole("admin")+`.
+* A section that refers to an unknown tab, or a field that refers to an unknown section, is dropped.
+
+[[user-profile-context]]
+==== Profile context
+
+A `ProfileContext` - *ctx* - is a top level context which appears to all configuration functions/callbacks - predicate, validator, options loader, save handler, deep-link function...
+
+[cols="1,2,3"]
+|===
+|Member |Type |Content
+
+|`authType`
+|`AuthenticationType`
+|The authentication type of the current login, e.g. `OAUTH2`.
+
+|`data`
+|`TData` (`ProfileData`)
+|The loaded profile data, see <<user-profile-data>>.
+
+|`idp`
+|`IdpProvider`
+|The active IDP provider, see <<user-profile-idp-provider>>.
+
+|`hasRole(name)`
+|`+(name: string) => boolean+`
+|Whether the user has the role, from `data.roles`.
+
+|`hasAccessRight(name)`
+|`+(name: string) => boolean+`
+|Whether one of the user's roles has the access right.
+
+|`refresh()`
+|`+() => Promise<void>+`
+|Reloads the profile data, e.g. after a custom component changed it.
+
+|`unsavedSections`
+|`string[]`
+|The ids of the sections with unsaved changes in in-app editing. A section opened for editing and left as it was is not listed. See <<user-profile-unsaved-warning>>.
+|===
+
+[[user-profile-server]]
+=== Server Configuration
+
+[[user-profile-server-properties]]
+==== Properties
+
+All properties start with `mgmtp.a12.uaa.authentication.profile`.
+They are the defaults of the `metadata` in every response.
+The client configuration wins over them.
+
+[cols="2,2,1,3"]
+|===
+|Property |Type |Default |Description
+
+|`edit-mode.<AUTH_TYPE>`
+|enum `EditMode`
+|see below
+|Edit mode of the `info` section for one authentication type: `in-app`, `deep-link` or `read-only`.
+Setting one type leaves the others as they are.
+
+|`provider.name`
+|enum `ProviderName`
+|`keycloak`
+|The built-in IDP provider of the client: `keycloak`, `link` or `none`.
+
+|`provider.action-urls.<ACTION>`
+|`String`
+|
+|The IDP page of an action, e.g. `UPDATE_PROFILE` or `UPDATE_PASSWORD`. `{returnUrl}` in the URL is replaced with the current page.
+
+|`provider.open-in-new-tab`
+|`Boolean`
+|`false`
+|Whether the action pages open in a new tab.
+
+|`tabs.<id>.visible`, `tabs.<id>.order`
+|`Boolean`, `Integer`
+|
+|Visibility and position of an existing tab.
+
+|`sections.<id>.visible`, `sections.<id>.order`
+|`Boolean`, `Integer`
+|
+|The same for sections.
+
+|`fields.<key>.visible`, `fields.<key>.order`
+|`Boolean`, `Integer`
+|
+|The same for fields.
+|===
+
+Default edit modes of `info`:
+
+[cols="1,1"]
+|===
+|Authentication type |Edit mode
+
+|`LOCAL`
+|`read-only`
+
+|`ACTIVE_DIRECTORY_LDAP`
+|`read-only`
+
+|`OAUTH2`
+|`deep-link`
+
+|`SAML`
+|`deep-link`
+
+|any other
+|`read-only`
+|===
+
+Example:
+
+[source,properties]
+----
+mgmtp.a12.uaa.authentication.profile.edit-mode.LOCAL=in-app
+mgmtp.a12.uaa.authentication.profile.provider.name=link
+mgmtp.a12.uaa.authentication.profile.provider.action-urls.UPDATE_PROFILE=https://idp.example.com/account
+mgmtp.a12.uaa.authentication.profile.provider.action-urls.UPDATE_PASSWORD=https://idp.example.com/password?back={returnUrl}
+mgmtp.a12.uaa.authentication.profile.sections.password.visible=false
+mgmtp.a12.uaa.authentication.profile.fields.email.order=150
+----
+
+An unknown authentication type, edit mode or provider name fails the startup.
+
+[NOTE]
+====
+No action URL is set by default.
+On an OAUTH2 login, `keycloak` runs the actions as Keycloak actions and needs none.
+On other logins, and with `link`, an action without a URL is not supported, so the button of its `deep-link` section is disabled, with a hint.
+Set `provider.name=none` when users have no IDP account page.
+====
+
+For a Keycloak, the action URLs are pages of its account console.
+E.g. for the Keycloak of the local development setup:
+
+[source,properties]
+----
+mgmtp.a12.uaa.authentication.profile.provider.action-urls.UPDATE_PROFILE=http://localhost:9090/realms/UAARealm/account
+mgmtp.a12.uaa.authentication.profile.provider.action-urls.UPDATE_PASSWORD=http://localhost:9090/realms/UAARealm/account/account-security/signing-in
+----
+
+[[user-profile-server-customizer]]
+==== Customizing the response per request
+
+A `UserProfileCustomizer` bean changes the response of one request in place, e.g. to replace the user with one that carries the project's own data, or to change the metadata for some users.
+
+[source,java]
+----
+@Bean
+UserProfileCustomizer readOnlyForExternals() {
+	return profile -> {
+		if (SecurityContextHolder.getContext().getAuthentication().getName().startsWith("ext-")) {
+			profile.getMetadata().getEditMode().put(AuthenticationType.LOCAL, ProfileMetadata.EditMode.READ_ONLY);
+		}
+	};
+}
+----
+
+[[user-profile-client]]
+=== Client Configuration
+
+`ProfileConfig` is the top-level configuration which is passed into `config` prop of `UaaProfile`.
+Every property is optional, and the configuration wins over the server metadata (see <<user-profile-layers>>).
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`dataSource`
+|<<user-profile-data-source, `ProfileDataSource`>>
+|Where the `ProfileData` comes from, see <<user-profile-data>>.
+
+|`tabs`, `sections`, `fields`
+|<<user-profile-tabs, `ProfileTab[]`>>, <<user-profile-sections, `ProfileSection[]`>>, <<user-profile-fields, `ProfileField[]`>>
+|Entries that change built-in ones or add new ones, see <<user-profile-tabs>>, <<user-profile-sections>> and <<user-profile-fields>>.
+
+|`replaceDefaults`
+|`boolean`
+|`true` starts without any built-in tab, section or field.
+
+|`activeTab`, `onTabChange`
+|`string`, `+(tabId: string) => void+`
+|Control the active tab, see <<user-profile-tabs>>.
+
+|`provider`
+|<<user-profile-idp-settings, `ProviderSetting`>>
+|Settings of the built-in IDP provider, see <<user-profile-idp-settings>>.
+
+|`customizeProvider`
+|`+(builtIn: IdpProvider, setting: ProviderSetting, ctx: ProfileContext) => IdpProvider+`
+|Changes or replaces behaviors of the built-in IDP providers, see <<user-profile-custom-provider>>.
+
+|`onIdpActionResult`
+|`+(result: IdpActionResult) => void+`
+|Replaces the built-in message about the result of an IDP action, see <<user-profile-action-result>>.
+
+|`beforeUnload`
+|`+(ctx) => boolean+`
+|Whether the browser asks before the page is left, see <<user-profile-unsaved-warning>>.
+|===
+
+The look is changed with the application's CSS, not in `ProfileConfig`, see <<user-profile-styling>>.
+
+[[user-profile-data]]
+==== Profile Data
+
+[[user-profile-data-shape]]
+===== Data shape
+
+The profile works on centralized data type `ProfileData`:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Content
+
+|`username`
+|`string`
+|Always set; `""` when the response has none.
+
+|`displayName`
+|`string`
+|Falls back to `username`.
+
+|`firstName`, `lastName`, `email`
+|`string`
+|Optional.
+
+|`additionalProperties`
+|`Record<string, unknown>`
+|Everything else the server knows about the user, e.g. `picture`, the URL of the avatar image.
+
+|`roles`
+|`ProfileRole[]`
+|The user's roles with their access rights. `ctx.hasRole` and `ctx.hasAccessRight` read them.
+
+|`metadata`
+|`ProfileMetadata`
+|The metadata of the "/userProfile" endpoint.
+|===
+
+The default mapping reads only these keys.
+
+A project can extend the type with its own top-level keys and pass it as type parameter, e.g. `ProfileConfig<MyProfileData>`.
+Its own data source fills them.
+Alternatively, the server puts the project's data into `additionalProperties`.
+
+[[user-profile-data-source]]
+===== Data sources
+
+`ProfileDataSource` decides where the data comes from.
+By default, Uaa fetches source from `userProfile` endpoint.
+
+A data source has one method, `load(ctx, signal)`.
+The profile aborts `signal` when the result is no longer needed.
+
+Uaa provides a utility data source `userProfileSource(options: UserProfileSourceOptions)` taking these options:
+
+`UserProfileSourceOptions`:
+[cols="1,2,1,3"]
+|===
+|Option |Type |Default |Description
+
+|`url`
+|`string`
+|`uaa-authentication/userProfile`
+|The endpoint. A relative path is resolved against the base URL of the connector that `UaaClient` registered. A full URL (`+https://...+`) is called as it is. Either way, the request goes through that connector.
+
+|`isAuthorizedSource`
+|`boolean`
+|`true`
+|Whether the request carries the UAA authentication: the `Authorization` header and, where configured, the credentials. Turn it off for an API that must not receive them.
+
+|`toProfileData`
+|`+(body: unknown) => TData extend ProfileData+`
+|UAA mapping
+|Turns the response body into the profile data. It replaces the UAA mapping, so use it for another API given by `url`.
+|===
+
+To add data to the UAA user, wrap the default source in one of your own and merge the results:
+
+[source,javascript]
+----
+const profileConfig: ProfileConfig<MyProfileData> = {
+    dataSource: {
+        load: async (ctx, signal) => {
+            const [user, otherData] = await Promise.all([userProfileSource().load(ctx, signal), otherSource.load(signal)]);
+            return { ...user, otherData };
+        }
+    }
+};
+----
+
+NOTE: A data source that returns no `metadata` gets no server settings: the `info` section is `read-only` unless the client sets its `editMode`, and the IDP provider comes from the client configuration alone (see <<user-profile-idp-provider>>).
+
+[[user-profile-data-loading]]
+===== When the data is loaded
+
+The profile loads the data:
+
+* when it mounts
+* when the page becomes visible again, e.g. after the user comes back from the IDP in another tab, but not while a section is being edited
+* on `ctx.refresh()`
+* after a section is saved and its save handler returns no data.
+
+While the first load runs, the profile shows a progress indicator.
+
+When a load fails:
+
+* At a first time, nothing is shown except the message "The profile could not be loaded." with a *Try again* button.
+* With data from an earlier load, the profile keeps it and shows the error above the tabs.
+
+[[user-profile-tabs]]
+==== Tabs
+
+A tab (`ProfileTab`) has these properties:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`id`
+|`string`
+|Identity of the tab.
+
+|`label`
+|`string`
+|Localization key or text. Defaults to the id.
+
+|`icon`
+|`ReactNode`
+|Shown before the label in the tab navigation. See <<user-profile-icons>>.
+
+|`order`, `visible`
+|`number`, `+boolean \| (ctx) => boolean+`
+|See <<user-profile-order>>.
+
+|`component`
+|`ComponentType<{ ctx }>`
+|Replaces the tab body. Profile context `ctx` as a prop. Without it, the tab shows its sections.
+|===
+
+The first visible tab is active.
+`ProfileConfig.activeTab` controls the active tab, e.g. from the URL, an unknown id falls back to the first tab.
+`onTabChange(tabId)` is called when the user picks a tab.
+
+Without `activeTab`, the profile keeps the active tab only in its own state.
+An IDP action that leaves the page, e.g. a Keycloak action on OAUTH2, reloads the application, and the user comes back to the first tab.
+Keep the active tab in the URL, so the return URL carries it:
+
+[source,javascript]
+----
+import { useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+
+export const SettingsScreen = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const activeTab = searchParams.get("tab") ?? undefined;
+    const config = useMemo(
+        () => ({
+            ...profileConfig,
+            activeTab,
+            onTabChange: (tab: string) => setSearchParams({ tab }, { replace: true })
+        }),
+        [activeTab, setSearchParams]
+    );
+    return <UaaProfile config={config} />;
+};
+----
+
+A tab with its own `component`:
+[source,tsx]
+----
+tabs: [{ id: "pat", label: "Personal access tokens", order: 200, component: PatScreen }]
+----
+
+[[user-profile-sections]]
+==== Sections
+
+A section (`ProfileSection`) has these properties:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`id`
+|`string`
+|Identity of the section.
+
+|`tab`
+|`string`
+|The tab *id* that the section belongs to. Defaults to `profile` tab.
+
+|`label`
+|`string`
+|Heading, as localization key or text. Defaults to the id, `""` shows no heading.
+
+|`icon`
+|`ReactNode`
+|Shown before the heading. A section without heading shows no icon. See <<user-profile-icons>>.
+
+|`description`
+|`string`
+|Text under the heading, as localization key or text.
+
+|`order`, `visible`
+|`number`, `+boolean \| (ctx) => boolean+`
+|See <<user-profile-order>>.
+
+|`editMode`
+|`EditMode \| Partial<Record<AuthenticationType, EditMode>>`
+|One mode, or one per authentication type, e.g. `{ OAUTH2: "deep-link", LOCAL: "in-app" }`. See <<user-profile-section-edit-mode>>.
+
+|`deepLink`
+|<<user-profile-deep-link, `SectionDeepLink`>>
+|The `deep-link` mode setting, see <<user-profile-deep-link>>.
+
+|`inApp`
+|<<user-profile-in-app, `SectionInApp`>>
+|The `in-app` mode setting, see <<user-profile-in-app>>.
+
+|`component`
+|`ComponentType<{ ctx, editMode }>`
+|Replaces the whole content below the heading and description, gets two props: the profile context `ctx` and `editMode`. `inApp.onSave` has no effect on this component, everything must be handled by itself.
+|===
+
+[[user-profile-icons]]
+===== Icons
+
+A tab and a section have no icon by default; `icon` adds one:
+
+* A string is the name of an icon of the `widgets-core` `Icon`, e.g. `"badge"`.
+* Any other element is shown as it is, e.g. an SVG or an `Icon` with its own properties.
+
+The built-in tabs and sections get an icon the same way, by their id:
+
+[source,tsx]
+----
+tabs: [
+    { id: BUILT_IN_IDS.tab.PROFILE, icon: "person" },
+    { id: "pat", label: "Personal access tokens", icon: "key", component: PatScreen }
+],
+sections: [
+    { id: BUILT_IN_IDS.section.INFO, icon: "badge" },
+    { id: "work", label: "Work", icon: <img src={workIcon} alt="" width={24} height={24} /> }
+]
+----
+
+The icon of a tab is the item icon of the tab navigation; a section shows its icon in `data-uaa-profile="section-icon"`, before the heading.
+
+[[user-profile-deep-link]]
+===== Deep-link button
+
+`SectionDeepLink` has these properties:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`action`
+|`+string \| (ctx) => Promise<void>+`
+|An IDP action name, run with `ctx.idp.startIdpAction`, e.g. `UPDATE_PASSWORD`. Or a function `+(ctx) => Promise<void>+` for anything else.
+
+|`actionButtonLabel`
+|`string`
+|Localization key or text. Defaults to "Edit at identity provider".
+|===
+
+While the action starts, the button is disabled.
+When it fails, the section shows "The identity provider could not be reached." and logs a warning.
+
+When the provider does not support the action (`ctx.idp.supportsAction(action)` is false), the section keeps its button, disabled, and shows "The action is not supported" on hover.
+The application changes the text with the localization key `uaaProfile.state.actionNotSupported` (`PROFILE_KEYS.uaaProfile.state.actionNotSupported`).
+This depends on the login and the provider settings, e.g. on a SAML login, the built-in *Change password* button is disabled until `provider.action-urls.UPDATE_PASSWORD` is set.
+The button is wrapped in `data-uaa-profile="action-not-supported"`, which carries the hint.
+A function as `action` is always supported.
+
+To hide such a section instead, make it visible only when the action is supported, like the two-factor example below.
+For the built-in sections, the same works through the configuration:
+
+[source,javascript]
+----
+sections: [
+    { id: "password", visible: ctx => ctx.idp.supportsAction(IDP_ACTION.UPDATE_PASSWORD) }
+]
+----
+
+Example: a two-factor section that runs the Keycloak action `CONFIGURE_TOTP`, without any code:
+
+[source,javascript]
+----
+sections: [
+    {
+        id: "twoFactor",
+        label: "Two-factor authentication",
+        description: "Protect your account with an authenticator app.",
+        order: 300,
+        editMode: EDIT_MODE.DEEP_LINK,
+        deepLink: { action: IDP_ACTION.CONFIGURE_TOTP, actionButtonLabel: "Set up" },
+        visible: ctx => ctx.idp.supportsAction(IDP_ACTION.CONFIGURE_TOTP)
+    }
+]
+----
+
+The common action names are exported as `IDP_ACTION`: `UPDATE_PASSWORD`, `CONFIGURE_TOTP`, `UPDATE_PROFILE`, `UPDATE_EMAIL` and `DELETE_ACCOUNT` (Keycloak's `delete_account`).
+A provider may support further names.
+See <<user-profile-idp-recipes>> for the sections of email change, two-factor authentication and account deletion.
+
+[[user-profile-in-app]]
+===== In-app editing
+
+`SectionInApp` has four properties:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`onSave`
+|<<user-profile-saving, `SaveHandler`>>
+|Saves the changed fields of the section. Without it, the section has no *Edit* button. See <<user-profile-saving>>.
+
+|`startEditingButtonLabel`
+|`string`
+|Localization key or text. Defaults to "Edit".
+
+|`saveButtonLabel`
+|`string`
+|Localization key or text. Defaults to "Save".
+
+|`cancelButtonLabel`
+|`string`
+|Localization key or text. Defaults to "Cancel".
+|===
+
+*Edit* button turns the section's editable fields into inputs, and shows *Save* and *Cancel* button in place of *Edit* button.
+*Save* button calls `onSave` with the changed fields; *Cancel* drops the changes.
+Each section is edited and saved on its own.
+
+A section with its own `component` handles saving itself.
+
+Example: a *Work* section of the project, edited and saved through its own API:
+
+[source,javascript]
+----
+sections: [
+    {
+        id: "work",
+        label: "Work",
+        order: 150,
+        inApp: { onSave: changes => service.save(changes), startEditingButtonLabel: "Change" }
+    }
+],
+fields: [
+    { key: "department", section: "work", label: "Department", value: "work.department", editable: true }
+]
+----
+
+See <<user-profile-editing>> for when the *Edit* button appears, the draft, validation and saving.
+
+[[user-profile-section-edit-mode]]
+===== How the edit mode is chosen
+
+. Edit mode from metadata of `userProfile` endpoint will only affect to built-in section `info`.
+. If no editMode is ever configured for a section => `read-only`.
+. If current section's mode is `deep-link`:
+* no `deepLink.action` is defined => `read-only`.
+* `deepLink.action` is an action name and current Idp provider does not support it (`!provider.supportsAction(deepLink.action)`) => `deep-link`, with the button disabled and a hint, see <<user-profile-deep-link>>.
+* `deepLink.action` is a function => `deep-link`.
+. If current section's mode is `in-app`:
+* No `inApp.onSave` is defined => `read-only`.
+
+[[user-profile-fields]]
+==== Fields
+
+A field (`ProfileField`) has these properties:
+
+[cols="1,2,3"]
+|===
+|Property |Type |Description
+
+|`key`
+|`string`
+|Identity of the field, and its key in the `changes` of a save.
+
+|`section`
+|`string`
+|The section *id* that the field belongs to. Defaults to `info`.
+
+|`label`
+|`string`
+|Localization key or text. Defaults to the key. It also names the input.
+
+|`order`, `visible`
+|`number`, `+boolean \| (ctx) => boolean+`
+|See <<user-profile-order>>.
+
+|`value`
+|`+string \| (data: TData) => unknown+`
+|Where the value comes from, see <<user-profile-field-value>>. Defaults to the key as path.
+
+|`editable`
+|`+boolean \| (ctx) => boolean+`
+|`boolean` or predicate. Whether the field becomes an input in `in-app` mode. Defaults to `false`.
+
+|`input`
+|`InputType`
+|The built-in input: `text` (default), `number`, `email`, `tel`, `date`, `select`, `checkbox`, `radio` or `checkbox-group`, see <<user-profile-field-inputs>>. Exported as `INPUT_TYPE`.
+
+|`options`
+|`Option[] \| OptionsLoader`
+|The choices of `select`, `radio` and `checkbox-group`, see <<user-profile-field-options>>.
+
+|`validate`
+|`Validator`
+|Only need for `in-app` mode. Checks the draft value during saving, see <<user-profile-validation>>.
+
+|`readModeComponent`
+|`ComponentType<{ value, ctx }>`
+|Replaces the display of the value, see <<user-profile-field-display>>.
+
+|`editModeComponent`
+|`ComponentType<{ value, setDraftValue, error, ctx }>`
+|Only need for `in-app` mode. Replaces the input when editing, see <<user-profile-field-editor>>.
+
+|`labelComponent`
+|`ComponentType<{ label, ctx }>`
+|Replaces the display of the label.
+|===
+
+[[user-profile-field-value]]
+===== Value
+
+`value` is either:
+
+* a dot path from the root of the profile data, e.g. `"additionalProperties.locale"`, `"hr.manager"` or `"addresses.0.city"`.
+* a getter `+(data) => value+`.
+
+When saving (`in-app` mode), if `value` is a getter, an edited value appears in `changes` ("key": "changed value"), but is not written into `data` (see <<user-profile-saving>>).
+
+[[user-profile-field-display]]
+===== Display
+
+Without `readModeComponent`, a value is shown as text:
+
+* `undefined`, `null`, `""` and an empty array show "–".
+* A `checkbox` field shows "Yes" for `true` and "No" for any other value.
+* A value that matches a static <<user-profile-field-options, option>> shows the option's label.
+* An array shows its items, joined with ", ". An item that matches a static option shows the option's label.
+* An object shows as JSON.
+* Everything else shows as string.
+
+`readModeComponent` receives field's `value` and `ctx` as props.
+`labelComponent` receives the localized `label` and `ctx` as props, the input keeps `label` as its name.
+
+[[user-profile-field-inputs]]
+===== Inputs
+
+[cols="1,2,2"]
+|===
+|`input` |Input |Draft value
+
+|`text` (default), `email`, `tel`
+|A text field.
+|The text.
+
+|`date`
+|A date field.
+|The text, `YYYY-MM-DD`.
+
+|`number`
+|A number field.
+|A number, or `undefined` when the input is empty.
+
+|`select`
+|A drop-down list of `options`.
+|The picked option's `value`.
+
+|`radio`
+|A radio button per option.
+|The picked option's `value`.
+
+|`checkbox-group`
+|A tick box per option.
+|An array of the picked options' values, in the order of `options`.
+
+|`checkbox`
+|One tick box, named by the field's label in the label column.
+|`true` or `false`.
+|===
+
+* `checkbox` is for a `boolean` value: only `true` ticks the box.
+  Any other value, e.g. the text `"true"`, shows unticked and as "No".
+  For a yes/no value stored as text, use a `radio` with the options `"true"` and `"false"`.
+* `radio` cannot go back to no choice. For an optional value, add an option for it, e.g. "None".
+* `checkbox-group` reads an array as it is, a single value as a list of one, and no value as an empty list.
+  A value that no option knows stays in the array, after the picked options.
+* The choices of `radio` and `checkbox-group` are one below the other. To show them side by side, set `--uaa-profile-options-direction: row`, see <<user-profile-styling-properties>>.
+
+Example: a yes/no question with both answers, the built-in "Yes" and "No" texts and a boolean value:
+
+[source,javascript]
+----
+{
+    key: "newsletter", value: "additionalProperties.newsletter", editable: true,
+    input: INPUT_TYPE.RADIO,
+    options: [
+        { value: true, label: PROFILE_KEYS.uaaProfile.option.yes },
+        { value: false, label: PROFILE_KEYS.uaaProfile.option.no }
+    ]
+}
+----
+
+The same with `input: INPUT_TYPE.CHECKBOX` and no `options` shows a single tick box.
+
+[[user-profile-field-options]]
+===== Options
+
+`options` of a `select`, `radio` or `checkbox-group` field is either a static list of `{ value, label }` or a loader `+({ ctx, signal }) => Promise<Option[]>+`.
+An `editModeComponent` brings its own choices, and a loader does not run for it.
+
+* An option `value` is a `string`, `number` or `boolean`. A pick stores it with its type, e.g. `true`, not `"true"`.
+* A field's value matches an option when both are the same as text, so `1` matches `"1"` and `true` matches `"true"`.
+* An option `label` is a localization key or text.
+* A loader runs once, when the field enters editing. When it fails, the profile logs a warning and offers no choices.
+* Loaded options are not used in read mode, the field's value shows the themselves. Use static options or a `readModeComponent` to show labels there.
+
+[[user-profile-field-editor]]
+===== Custom editor
+
+The built-in inputs edit one value, or the array of a `checkbox-group`, see <<user-profile-field-inputs>>.
+`editModeComponent` replaces the input and gets these props:
+
+[cols="1,2,3"]
+|===
+|Prop |Type |Description
+
+|`value`
+|`unknown`
+|The current field's value.
+
+|`setDraftValue(value)`
+|`+(value: unknown) => void+`
+|The new value must be set as field's draft value to compute the `changes` during saving, see <<user-profile-draft, editing draft>>
+
+|`error`
+|`string`
+|The localized validation message, if any.
+
+|`ctx`
+|`ProfileContext`
+|The profile context.
+|===
+
+`setDraftValue` replaces the value as a whole, nothing is merged.
+A field is changed when its draft value is not the same reference as the loaded value.
+A new array or object counts as a change, even with the same content.
+Passing the loaded value back undoes the change.
+A field whose `input` is `checkbox` or `checkbox-group` follows the rules of those inputs instead, see <<user-profile-draft>>.
+
+[IMPORTANT]
+====
+An editable field whose value is an object or an array needs an `editModeComponent`, except an array of a `checkbox-group`.
+Without one, the field stays read-only and the profile logs a warning, because a text input would show `[object Object]` and save a string.
+====
+
+Example: the roles as comma-separated text, saved as role objects:
+
+[source,javascript]
+----
+const RolesEditor = ({ value, setDraftValue }: { value: unknown; setDraftValue: (value: unknown) => void }) => {
+    const roles = (value as readonly ProfileRole[] | undefined) ?? [];
+    // the editor keeps the text itself: rebuilt from the roles, it would drop a trailing comma while typing
+    const [text, setText] = useState(() => roles.map(role => role.name).join(", "));
+    return (
+        <TextField
+            label="Roles"
+            hideLabel
+            value={text}
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                setText(event.target.value);
+                setDraftValue(
+                    event.target.value
+                        .split(",")
+                        .map(name => name.trim())
+                        .filter(Boolean)
+                        .map(name => roles.find(role => role.name === name) ?? { name })
+                );
+            }}
+        />
+    );
+};
+----
+
+[[user-profile-editing]]
+==== Editing in the App
+
+[[user-profile-editing-conditions]]
+===== When a section can be edited
+
+A section is editable and shows the *Edit* button only when all of these are true:
+
+. Its edit mode is `in-app` for the current login, see <<user-profile-section-edit-mode>>
+. It has no custom `component`.
+. There is at least one visible fields is editable: `editable` is true or the field has an `editModeComponent`.
+
+Example: `info` editable on LOCAL logins:
+
+[source,properties]
+----
+mgmtp.a12.uaa.authentication.profile.edit-mode.LOCAL=in-app
+----
+
+[source,javascript]
+----
+const profileConfig: ProfileConfig = {
+    sections: [{ id: BUILT_IN_IDS.section.INFO, inApp: { onSave: changes => api.saveProfile(changes) } }],
+    fields: [
+        { key: BUILT_IN_IDS.field.FIRST_NAME, editable: true },
+        { key: BUILT_IN_IDS.field.LAST_NAME, editable: true },
+        { key: BUILT_IN_IDS.field.EMAIL, editable: true }
+    ]
+};
+----
+
+The button labels are set in `inApp`, see <<user-profile-in-app>>.
+
+[[user-profile-draft]]
+===== Draft
+
+*Edit* starts a draft of the section's editable fields, keyed by field `key`, with the loaded values.
+Every input change updates the draft.
+*Cancel* drops it.
+Several sections can be edited at the same time, each with its own draft.
+
+The built-in inputs write the draft values listed in <<user-profile-field-inputs>>.
+
+A field counts as changed when its draft value is not the same as the loaded one (`Object.is`), with two exceptions, so that a field which shows the same as loaded is never saved:
+
+* `checkbox`: no value counts as `false`. Ticking and unticking a box without a value changes nothing.
+* `checkbox-group`: the picked values count, not the array or their order. Unticking and ticking an option again changes nothing.
+
+[[user-profile-validation]]
+===== Validation
+
+`validate(value, draft, ctx)` returns an error message (localization key or text), or `undefined` when the value is valid.
+
+* It runs on every change in the section, for each field whose draft value differs from the loaded one.
+  A rule that compares two fields therefore stays current when either changes.
+* `draft` holds the draft values of all editable fields of the section.
+* An unchanged field is not validated.
+* A section with an error cannot be saved.
+
+[source,javascript]
+----
+{
+    key: "email", editable: true,
+    validate: value => (String(value ?? "").includes("@") ? undefined : "Enter a valid email address")
+}
+----
+
+[[user-profile-saving]]
+===== Saving
+
+*Save* calls `inApp.onSave(changes, data, ctx)`:
+
+[cols="1,2,3"]
+|===
+|Argument |Type |Content
+
+|`changes`
+|`Record<string, unknown>`
+|Only the changed fields, keyed by field `key`.
+
+|`data`
+|`TData` extends `ProfileData`
+|A copy of `ctx.data` with each change written at its field's `value` path. Fields with a getter `value` appear in `changes` only. `ctx.data` itself stays unchanged.
+
+|`ctx`
+|`ProfileContext`
+|The profile context.
+|===
+
+The result of the handler decides what happens next:
+
+* Resolves with profile data: the profile shows it and leaves editing.
+  When it has no `roles` or `metadata`, the loaded ones stay.
+* Resolves with nothing: the profile reloads the data from the data source, then leaves editing.
+* Rejects: the section stays in editing and shows the error's message, localized, or "The changes could not be saved.".
+
+*Save* without any change leaves editing without calling the handler.
+While saving, the buttons are disabled.
+
+[[user-profile-unsaved-warning]]
+===== Leaving with unsaved changes
+
+Leaving the page loses the unsaved in-app changes of every section: a reload, an outside link, closing the tab, or an IDP action that leaves the page, i.e. a Keycloak action on OAUTH2 or a page opened in the current tab.
+`ctx.unsavedSections` lists the sections with unsaved changes; a section opened for editing and left as it was is not listed.
+
+While `UaaProfile` is shown, it listens to the browser's `beforeunload` event:
+
+* By default, the browser asks while `ctx.unsavedSections` is not empty.
+* `ProfileConfig.beforeUnload(ctx)` replaces the default: `true` has the browser ask, `false` lets the page go.
+
+[source,javascript]
+----
+beforeUnload: ctx => {
+    // runs at once, while the page goes: only synchronous work, e.g. keep a draft in the session storage
+    sessionStorage.setItem("my-draft", JSON.stringify(myDraft));
+    return ctx.unsavedSections.length > 0;
+}
+----
+
+[NOTE]
+====
+- The dialog is the browser's own "Leave site?" dialog: its text cannot be changed, and the page does not learn the answer.
+- `beforeUnload` runs in the `beforeunload` event, so it must answer at once; a returned promise is ignored.
+- Browsers on iOS show no dialog: the page is left without asking.
+- Navigation inside the application, e.g. by its router, does not leave the page and is up to the router.
+====
+
+For an IDP action, the application can ask in its own dialog instead, by wrapping the provider with `customizeProvider`, which gets the profile context.
+Not calling the built-in action cancels it without a message.
+So that the browser does not ask a second time, `beforeUnload` lets the page go once the application's own dialog agreed:
+
+[source,javascript]
+----
+let leaveConfirmed = false;
+
+const profileConfig = {
+    beforeUnload: ctx => !leaveConfirmed && ctx.unsavedSections.length > 0,
+    customizeProvider: (builtIn, setting, ctx) => ({
+        ...builtIn,
+        startIdpAction: async name => {
+            if (ctx.unsavedSections.length > 0 && !(await myConfirmDialog("Discard your changes?"))) {
+                return; // stays, without a message
+            }
+            leaveConfirmed = true;
+            try {
+                await builtIn.startIdpAction(name);
+            } catch (error) {
+                leaveConfirmed = false; // the page did not leave
+                throw error;
+            }
+        }
+    })
+};
+----
+
+[[user-profile-idp]]
+==== Identity Provider Actions
+
+The profile runs IDP actions through the IDP provider, see <<user-profile-idp-provider>> for the built-in providers and which one is active.
+This section covers their settings, the Keycloak actions on OAUTH2, and how a project changes the provider.
+
+[[user-profile-idp-settings]]
+===== Provider settings
+
+The provider settings, `ProviderSetting`, come from the metadata `provider` and from `ProfileConfig.provider`:
+
+[cols="1,2,3"]
+|===
+|Setting |Type |Description
+
+|`name`
+|`ProviderName`
+|`keycloak`, `link` or `none`.
+
+|`actionUrls`
+|`Record<string, string \| null>`
+|The IDP page per action name. In every URL, `{returnUrl}` is replaced with the encoded current page.
+
+|`openInNewTab`
+|`boolean`
+|Whether an action opens its page in a new tab, see the note below. Defaults to `false`: the page replaces the current one.
+|===
+
+The client settings are merged over the metadata property by property, and `actionUrls` per action name.
+`null` for an action removes it:
+
+[source,javascript]
+----
+// keeps the server's URLs, adds a TOTP page, removes the email action
+provider: {
+    openInNewTab: true,
+    actionUrls: { CONFIGURE_TOTP: "https://idp.example.com/totp", UPDATE_EMAIL: null }
+}
+----
+
+NOTE: A page opened in a new tab cannot report a result to the profile, especially with OAUTH2 login.
+The profile reloads its data when the user comes back to its tab.
+
+[[user-profile-keycloak-actions]]
+===== Keycloak provider actions
+
+IMPORTANT: On an OAUTH2 login, the `keycloak` provider runs an action as a Keycloak application-initiated action.
+It goes through the OIDC client of `uaa-authentication-client` (`UaaClient.getOidcClient()`), so it exists only for OAUTH2 logins.
+On every other login or OAUTH2 with `openInNewTab` is true, `keycloak` provider opens the action's page in `actionUrls` instead (see <<user-profile-idp-provider>>).
+
+[[user-profile-keycloak-actions-flow]]
+====== Keycloak actions on OAUTH2
+
+. The user clicks the deep-link button, e.g. *Change password*.
+  The provider calls `redirectToIdp` of the OIDC client:
++
+[source,javascript]
+----
+UaaClient.getOidcClient().redirectToIdp({
+    extraQueryParams: { kc_action: "UPDATE_PASSWORD" },
+    state: { returnUrl: window.location.href, idpAction: "UPDATE_PASSWORD" }
+});
+----
++
+`redirectToIdp` sends a new authorization request to Keycloak, always as a full-page redirect, also when popup authentication is configured.
+Unlike `login()`, it dispatches nothing: the authentication state stays `AUTHENTICATED`.
+When the redirect cannot start, it rejects; the user stays logged in, and the section shows "The identity provider could not be reached.".
+. Keycloak knows the user from its session, so it shows no login form, only the action, e.g. the password form.
+  For some actions, Keycloak may ask the user to log in again first.
+. Keycloak redirects to the client's `redirect_uri`, the application's login callback, with the authorization code, the `state`, and `kc_action_status`. Newer Keycloak versions also add `kc_action`.
+. The login callback calls `processLoginCallback()`.
+  It exchanges the code for new tokens and dispatches `loggedIn` with type `OAUTH2`, so the store holds fresh tokens and user claims, e.g. the new name after `UPDATE_PROFILE`.
+  It returns the user, with the `state` of step 1.
+. The callback calls `idpActionReturnUrl(user.state)`.
+  It keeps `kc_action` and `kc_action_status` in the session storage and returns the page of step 1 as it was, without Keycloak's parameters.
+  The callback replaces its own history entry with that page.
+. The profile mounts, loads its data again, takes the result from the session storage, and reports it (see <<user-profile-action-result>>).
+
+[[user-profile-keycloak-actions-callback]]
+====== Login callback
+
+The application's login callback must call `idpActionReturnUrl` and go to the page it returns.
+Without it, the user lands wherever the callback normally goes after a login, and the profile shows no result.
+Replace the callback's history entry instead of pushing a new one, so Back does not return to the callback.
+
+Example sign in redirect used in the `/callback` Route:
+[source,javascript]
+----
+import { useNavigate } from "react-router-dom";
+import { UaaClient } from "@com.mgmtp.a12.uaa/uaa-authentication-client";
+import { idpActionReturnUrl } from "@com.mgmtp.a12.uaa/uaa-profile-client";
+
+export function SignInRedirect() {
+    const navigate = useNavigate();
+    const oidcClient = UaaClient.getOidcClient();
+    oidcClient.initConnector();
+    oidcClient
+        .processLoginCallback()
+        // back to the page that started a Keycloak action; "/" after an ordinary login
+        .then(user => navigate(idpActionReturnUrl(user.state) ?? "/", { replace: true }))
+        .catch(() => navigate("/"));
+    return <></>;
+}
+----
+
+`idpActionReturnUrl(state, callbackUrl?)`:
+
+* returns the path, query and hash of the saved page, ready for the router
+* returns `undefined` after an ordinary login, which saves no page
+* accepts only a page of the application's own origin
+* reads `kc_action` and `kc_action_status` from the callback URL, by default the current page, without `kc_action` it takes `state.idpAction`
+* keeps the result in the session storage until the profile takes it, at most 5 minutes.
+
+The result does not travel in the application's URL, so a router that drops unknown query parameters cannot lose it.
+When something may change the address before the callback calls `idpActionReturnUrl`, e.g. a router that starts on `loggedIn`, read the callback URL first and pass it:
+
+[source,javascript]
+----
+const callbackUrl = window.location.href;
+const user = await oidcClient.processLoginCallback();
+const returnUrl = idpActionReturnUrl(user.state, callbackUrl);
+----
+
+[[user-profile-keycloak-actions-routing]]
+*With the routing or deep linking of the A12 client*
+
+The client router and the deep linking extension of `client-core` read the URL when one of their `applyTriggers` is dispatched.
+`processLoginCallback()` dispatches `loggedIn` before the callback can go back to the page of the action.
+With `loggedIn` as trigger, they read the callback URL instead: the client router opens the callback route, and the deep linking opens the start page and never sees the page of the action.
+
+Use the application's own action as trigger instead, e.g. `applicationReady`, and dispatch it once the address is the right one:
+
+* On the callback: after replacing the address with the page `idpActionReturnUrl` returns.
+* On every other start: after `loggedIn`, e.g. in a saga that skips the callback route.
+
+[source,javascript]
+----
+const callbackUrl = window.location.href;
+const user = await oidcClient.processLoginCallback();   // dispatches loggedIn; nothing reads the URL yet
+history.replaceState(history.state, "", idpActionReturnUrl(user.state, callbackUrl) ?? "/");
+store.dispatch(applicationReady());                      // the router or the deep linking opens the page now
+----
+
+The address is replaced with `history.replaceState`, so the callback leaves no history entry; the router reads it on the trigger.
+
+The callback URL is the origin with `loginRedirectRelativeUrl` of the OIDC configuration, not relative to the application's base path:
+
+* For an application below a base path, include the base path in `loginRedirectRelativeUrl`, e.g. `app/callback`.
+* With path-based routing, the web server must answer the callback path with the application, like every other route of it.
+* `idpActionReturnUrl` returns the path with the base path.
+  Pass it to `history.replaceState` or `window.location.replace` as it is; a router with a base path of its own, e.g. the react-router `basename`, would add the base path a second time, so remove it first.
+
+[IMPORTANT]
+====
+With popup authentication (`oidc.popupAuthentication`), the login runs in a popup, but a Keycloak action does not: it comes back to the same callback route in the main window.
+Decide by the window:
+
+[source,javascript]
+----
+if (window.opener) {
+    // the login popup
+    oidcClient.processLoginCallbackPopup?.();
+} else {
+    // a redirect login, or the return from a Keycloak action
+    oidcClient
+        .processLoginCallback()
+        .then(user => navigate(idpActionReturnUrl(user.state) ?? "/", { replace: true }))
+        .catch(() => navigate("/"));
+}
+----
+====
+
+[[user-profile-action-result]]
+===== Action result
+
+The profile reports the result of an IDP action it started, `success`, `cancelled` or `error`, once the login callback kept it with `idpActionReturnUrl`:
+
+* The active tab shows a message for 8 seconds, or until the user dismisses it.
+  `UPDATE_PASSWORD` and `UPDATE_PROFILE` have their own success message; other actions get a generic one.
+* `ProfileConfig.onIdpActionResult(result)` replaces the built-in message. It is called once, with `action` and `status`.
+
+The profile that mounts first takes the result; a result older than 5 minutes is dropped.
+
+The statuses are exported as `IDP_ACTION_STATUS`.
+
+[[user-profile-idp-recipes]]
+===== Self-service recipes
+
+The profile has two built-in IDP sections: `info` runs `UPDATE_PROFILE` and `password` runs `UPDATE_PASSWORD`.
+Changing the email, setting up two-factor authentication and deleting the account need no code either: each is one section entry in the `ProfileConfig`, with the matching Keycloak action.
+
+Each action also needs the realm to allow it, see <<keycloak-self-service>>.
+On an OAUTH2 login, the `keycloak` provider supports every action name, so `ctx.idp.supportsAction` cannot tell whether the realm enables the action: offer a section only when the realm does.
+On other logins, an action needs a page in `actionUrls`, see <<user-profile-idp-settings>>.
+The predicate `visible: ctx => ctx.idp.supportsAction(...)` in the recipes hides the section there; without it, the section shows its button disabled, see <<user-profile-deep-link>>.
+
+[source,javascript]
+----
+import { EDIT_MODE, IDP_ACTION } from "@com.mgmtp.a12.uaa/uaa-profile-client";
+
+const supports = action => ctx => ctx.idp.supportsAction(action);
+
+const profileConfig = {
+    sections: [
+        // Email: Keycloak asks for the new address and changes it after the user opened the link sent to it
+        {
+            id: "email",
+            label: "Email address",
+            order: 150,
+            editMode: EDIT_MODE.DEEP_LINK,
+            deepLink: { action: IDP_ACTION.UPDATE_EMAIL, actionButtonLabel: "Change email" },
+            visible: supports(IDP_ACTION.UPDATE_EMAIL)
+        },
+        // Two-factor authentication with an authenticator app
+        {
+            id: "twoFactor",
+            label: "Two-factor authentication",
+            description: "Protect your account with an authenticator app.",
+            order: 300,
+            editMode: EDIT_MODE.DEEP_LINK,
+            deepLink: { action: IDP_ACTION.CONFIGURE_TOTP, actionButtonLabel: "Set up" },
+            visible: supports(IDP_ACTION.CONFIGURE_TOTP)
+        },
+        // Account deletion: Keycloak asks the user to log in again and to confirm
+        {
+            id: "deleteAccount",
+            label: "Delete account",
+            description: "Your account and your data in this application are deleted. This cannot be undone.",
+            order: 900,
+            editMode: EDIT_MODE.DEEP_LINK,
+            deepLink: { action: IDP_ACTION.DELETE_ACCOUNT, actionButtonLabel: "Delete account" },
+            visible: supports(IDP_ACTION.DELETE_ACCOUNT)
+        }
+    ]
+};
+----
+
+Notes per recipe:
+
+Email::
+Without the Keycloak email update enabled in the realm, the form of `UPDATE_PROFILE` (*Edit at identity provider* in `info`) changes the email together with the name; the email section is not needed then.
+With it, that form no longer changes the email and `UPDATE_EMAIL` is the way to change it.
+The new address applies only once the user opened the link in the email, so the action may report `success` while the profile still shows the old address.
+Two-factor authentication::
+Security keys and passkeys work the same way, with the Keycloak actions `webauthn-register` and `webauthn-register-passwordless`.
+After the setup, Keycloak asks for the second factor at every login.
+Account deletion::
+Keycloak always asks the user to log in again before it deletes the account, and the user can cancel.
+After the deletion, the user is no longer known to Keycloak: the application cannot assume that Keycloak returns to it, and the session of the application ends with its tokens.
+Whether the data of the user in the application is deleted too is up to the application; with User Management, see <<keycloak-self-service>>.
+
+[[user-profile-custom-provider]]
+===== Custom provider
+
+`ProfileConfig.customizeProvider(builtIn, setting, ctx)` changes or replaces the built-in provider, e.g. to run an action inside the application, to ask the user first, or to support another IDP.
+It gets the built-in provider, the merged provider settings and the profile context.
+It runs again whenever the profile context changes, e.g. when the set of `ctx.unsavedSections` changes, so `ctx` is current in every call of the returned provider.
+While `customizeProvider` itself runs, `ctx.idp` is not the returned provider yet: delegate to `builtIn`.
+
+[source,javascript]
+----
+customizeProvider: builtIn => ({
+    ...builtIn,
+    supportsAction: name => name === "anyCustomAction" || builtIn.supportsAction(name),
+    startIdpAction: name => (name === "anyCustomAction" ? openTotpDialog() : builtIn.startIdpAction(name))
+})
+----
+
+The returned provider is `ctx.idp` everywhere, and decides which `deep-link` sections get their button.
+
+[[user-profile-styling]]
+==== Layout and Styling
+
+The profile uses the `widgets-core` components and theme.
+On top of that, the application's CSS changes the look through two public hooks:
+
+* `data-uaa-profile` attributes, which name the parts of the profile.
+* CSS custom properties, which set spacing and sizes.
+
+The class names of the profile are generated and change between versions, so CSS must not use them.
+Neither must it rely on the inner markup of `widgets-core` components.
+
+[[user-profile-styling-attributes]]
+===== Attributes
+
+[cols="2,2,3"]
+|===
+|Attribute |Element |Further attributes
+
+|`data-uaa-profile="root"`
+|The whole profile.
+|
+
+|`data-uaa-profile="tab"`
+|The content of the active tab, below the tab navigation.
+|`data-tab-id`: the tab id.
+
+|`data-uaa-profile="notice"`
+|The message about the result of an IDP action.
+|
+
+|`data-uaa-profile="section"`
+|A section, including its heading.
+|`data-section-id`: the section id. `data-edit-mode`: `read-only`, `in-app` or `deep-link`. `data-editing`: present while the section is edited.
+
+|`data-uaa-profile="section-header"`
+|The heading of a section.
+|
+
+|`data-uaa-profile="section-icon"`
+|The icon of a section, before its heading. Only there when the section has an `icon`.
+|
+
+|`data-uaa-profile="section-description"`
+|The description of a section.
+|
+
+|`data-uaa-profile="identity"`
+|The avatar with the user's name, at the top of `info`.
+|
+
+|`data-uaa-profile="fields"`
+|The list of fields of a section (a `dl`).
+|
+
+|`data-uaa-profile="field"`
+|One field: its label and value.
+|`data-field-key`: the field key. `data-input`: the field's `input`, `text` when not set. `data-editable`: present when the field becomes an input in `in-app` mode.
+
+|`data-uaa-profile="field-label"`
+|The label of a field (a `dt`).
+|
+
+|`data-uaa-profile="field-value"`
+|The value or input of a field (a `dd`).
+|
+
+|`data-uaa-profile="actions"`
+|The buttons of a section.
+|
+
+|`data-uaa-profile="action-not-supported"`
+|Wrapper of a disabled deep-link button whose action the provider does not support; it shows the hint on hover.
+|
+|===
+
+A section or tab with its own `component` renders its content itself, so the parts inside it are missing.
+The state attributes also allow rules for a state, e.g. `[data-uaa-profile="section"][data-editing]` for a section being edited.
+
+[[user-profile-styling-properties]]
+===== Custom properties
+
+A property can be set on any element that contains the part it affects, e.g. a wrapper of `UaaProfile`, a section or a single field.
+
+[cols="2,1,3"]
+|===
+|Property |Default |Sets
+
+|`--uaa-profile-padding-inline`
+|`24px`
+|The space left and right of the sections.
+
+|`--uaa-profile-section-padding-block`
+|`16px`
+|The space above and below the content of a section.
+
+|`--uaa-profile-section-gap`
+|`12px`
+|The space between the heading, description, fields and buttons of a section.
+
+|`--uaa-profile-section-icon-gap`
+|`8px`
+|The space between the icon of a section and its heading.
+
+|`--uaa-profile-divider`
+|`widgets-core` divider color
+|The color of the line between sections.
+
+|`--uaa-profile-label-width`
+|`200px`
+|The width of the label beside a value. A narrower section shrinks it down to `120px`.
+
+|`--uaa-profile-label-font-size`
+|`0.75rem`
+|The size of the labels.
+
+|`--uaa-profile-row-gap`
+|`10px`
+|The space between fields.
+
+|`--uaa-profile-column-gap`
+|`16px`
+|The space between a label and its value.
+
+|`--uaa-profile-editor-max-width`
+|`700px`
+|The largest width of an input.
+
+|`--uaa-profile-options-direction`
+|`column`
+|The choices of `radio` and `checkbox-group`: `column` shows them one below the other, `row` side by side.
+
+|`--uaa-profile-options-gap`
+|`16px`
+|The space between choices side by side.
+|===
+
+On screens narrower than `560px`, each label is shown above its value.
+
+[source,css]
+----
+.my-profile {
+    --uaa-profile-padding-inline: 0;
+    --uaa-profile-label-width: 160px;
+}
+
+/* a section being edited stands out */
+.my-profile [data-uaa-profile="section"][data-editing] {
+    background: #f7f9fc;
+}
+----
+
+[source,javascript]
+----
+<div className="my-profile">
+    <UaaProfile config={profileConfig} />
+</div>
+----
+
+[TIP]
+====
+Start each selector with a class of the application, like `.my-profile` above.
+An attribute selector alone weighs the same as the profile's own class, so the stylesheet loaded last would win.
+====
+
+[[user-profile-localization]]
+==== Localization
+
+Every label, description, button label, option label and validation message is a localization key or plain text.
+
+* A key is resolved through the application's localizer (`LocalizerContext` of `utils-localization-react`), then through the built-in translations.
+* Anything that is not a key is shown as it is.
+
+The built-in texts are available in English (`en`) and German (`de`).
+Their keys are exported as `PROFILE_KEYS`, e.g. `uaaProfile.action.changePassword`.
+`uaaProfile.option.yes` and `uaaProfile.option.no` ("Yes" and "No") are also meant for the options of a project's yes/no field, see <<user-profile-field-inputs>>.
+An application overrides a built-in text by defining the same key in its own localization tree.

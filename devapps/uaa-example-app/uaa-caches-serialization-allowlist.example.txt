@@ -1,0 +1,93 @@
+UAA replicated caches - Infinispan serialization allowlist
+==========================================================
+
+Context
+-------
+UAA's caches are REPLICATED, so Infinispan serializes each cached value and ships it to the
+other nodes. Infinispan only (de)serializes classes that are on its serialization allowlist
+(a security control against deserializing arbitrary classes). DS's own caches are eviction /
+invalidation only - no object crosses the wire - so they need no allowlist. The caches UAA adds
+do, so every class that is stored, plus every class those objects reference transitively, must
+be on the allowlist.
+
+All UAA value types implement java.io.Serializable (or are records), i.e. they use standard Java
+serialization - this is exactly the allowlist mechanism, no ProtoStream schema is involved.
+
+What each UAA cache stores
+--------------------------
+tokenCache                      java.lang.String
+codeChallengeCache              java.lang.String
+codeCache                       java.lang.String
+tokenHintCache                  java.lang.String
+authorizationCodeCache          java.lang.String
+    -> These five hold only java.lang.String. String is already on Infinispan's default
+       allowlist (java.*), so they need NO extra entry.
+
+samlJwtTokenCache               com.mgmtp.a12.uaa.authentication.saml.SamlJwtTokenData
+    fields: String, java.time.Instant
+
+samlAuthenticationRequestCache  org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest
+    concrete subtype actually stored (depends on the relying-party binding):
+      org.springframework.security.saml2.provider.service.authentication.Saml2RedirectAuthenticationRequest
+      org.springframework.security.saml2.provider.service.authentication.Saml2PostAuthenticationRequest
+    all fields are String
+
+samlLogoutRequestCache          org.springframework.security.saml2.provider.service.authentication.logout.Saml2LogoutRequest
+    fields: String, java.util.Map<String,String>,
+            org.springframework.security.saml2.provider.service.registration.Saml2MessageBinding (enum)
+
+patTokenCache                   com.mgmtp.a12.uaa.authentication.pat.PatTokenRecord
+    fields: String, boolean, java.time.Instant
+
+roleMapping                     com.mgmtp.a12.uaa.authentication.principal.RoleMappingDataHolder
+    references: com.mgmtp.a12.uaa.authentication.principal.RoleDefinition
+    fields: java.util.List, java.util.Map, String
+
+keycloakUserRecordCache         com.mgmtp.a12.uaa.authentication.pat.keycloak.KeycloakUserRecord   (OPTIONAL cache)
+    fields: String, boolean, java.util.List<String>, java.util.Map<String,java.util.List<String>>
+
+Classes to add to the allowlist
+-------------------------------
+UAA application classes:
+  com.mgmtp.a12.uaa.authentication.saml.SamlJwtTokenData
+  com.mgmtp.a12.uaa.authentication.pat.PatTokenRecord
+  com.mgmtp.a12.uaa.authentication.principal.RoleMappingDataHolder
+  com.mgmtp.a12.uaa.authentication.principal.RoleDefinition
+  com.mgmtp.a12.uaa.authentication.pat.keycloak.KeycloakUserRecord   (only if the Keycloak PAT cache is used)
+
+Spring Security SAML classes (only if SAML authentication is used):
+  org.springframework.security.saml2.provider.service.authentication.AbstractSaml2AuthenticationRequest
+  org.springframework.security.saml2.provider.service.authentication.Saml2RedirectAuthenticationRequest
+  org.springframework.security.saml2.provider.service.authentication.Saml2PostAuthenticationRequest
+  org.springframework.security.saml2.provider.service.authentication.logout.Saml2LogoutRequest
+  org.springframework.security.saml2.provider.service.registration.Saml2MessageBinding
+
+JDK types referenced by the above - NOTE Infinispan's default allowlist does NOT have a blanket java.*
+rule. It explicitly allows only: the primitive wrapper types, java.lang.String, java.math.BigInteger /
+BigDecimal, java.time.Instant (and its java.time.Ser proxy), java.util.Date, and arrays. So:
+  - String, Boolean, Instant (patTokenCache, samlJwtTokenCache, token caches) -> already allowed.
+  - BUT the java.util collection classes used by some values are NOT allowed by default and MUST be added:
+      roleMapping            -> java.util.ArrayList (roles, from Jackson), java.util.HashMap (rolesByName),
+                                java.util.LinkedList (RoleDefinition.accessRights)
+      keycloakUserRecordCache-> java.util.ArrayList / java.util.HashMap, and the immutable
+                                java.util.ImmutableCollections$* types from List.of()/Map.of()
+      samlLogoutRequestCache -> the java.util.Map impl behind Saml2LogoutRequest.parameters
+    The simplest safe entry covering all of these is a java.util.* regex (see config below).
+
+Allowlist configuration (regex form, covers everything above)
+-------------------------------------------------------------
+Infinispan <cache-container>:
+
+    <serialization marshaller="org.infinispan.commons.marshall.JavaSerializationMarshaller">
+        <allow-list>
+            <regex>com\.mgmtp\.a12\.uaa\..*</regex>
+            <regex>org\.springframework\.security\.saml2\..*</regex>
+            <regex>java\.util\..*</regex>   <!-- collections inside roleMapping / keycloak / SAML logout values -->
+        </allow-list>
+    </serialization>
+
+Equivalent system property form:
+    -Dinfinispan.deserialization.allowlist.regexps=com\.mgmtp\.a12\.uaa\..*,org\.springframework\.security\.saml2\..*,java\.util\..*
+
+If you prefer an explicit class list over regexes, use the "Classes to add" list above as
+<class>...</class> entries instead of the <regex> ones.

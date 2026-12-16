@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.client.rest.auth.token.internal;
 
 import java.io.IOException;
@@ -81,9 +54,11 @@ public class UAAHttpTokenAcquirerTest {
 	private WebResponse webResponse;
 	@Mock
 	private TokenRefresher tokenRefresher;
+	private RefreshTokenScheduler refreshTokenScheduler;
 
 	@BeforeEach
 	void setUp() {
+		refreshTokenScheduler = new RefreshTokenScheduler();
 		uaaRestClientProperties = new UAARestClientProperties();
 		uaaRestClientProperties.setUaaBase(new UrlProperty("http://localhost:8080/"));
 		uaaRestClientProperties.setAuthorizationHeaderName("Authorization");
@@ -94,12 +69,12 @@ public class UAAHttpTokenAcquirerTest {
 		authConfiguration.setPassword("admin");
 		authConfiguration.setLoginRelative(new UrlProperty("/user/login"));
 		uaaRestClientProperties.setAuthenticationConfiguration(authConfiguration);
-		uaaHttpTokenAcquirer = new TestUAAHttpTokenAcquirer(uaaRestClientProperties, authorizationDataLocator, tokenRefresher);
+		uaaHttpTokenAcquirer = new TestUAAHttpTokenAcquirer(uaaRestClientProperties, authorizationDataLocator, tokenRefresher, refreshTokenScheduler);
 	}
 
 	@AfterEach
 	void tearDown() {
-		RefreshTokenScheduler.stopTokenRenewal();
+		refreshTokenScheduler.close();
 	}
 
 	@Test
@@ -116,6 +91,24 @@ public class UAAHttpTokenAcquirerTest {
 			AuthorizationData authorizationData = uaaHttpTokenAcquirer.acquireToken();
 
 			Assertions.assertTrue(authorizationData.equals(authorizationDataNew));
+		}
+	}
+
+	// A token acquired by a successful login must survive a failure to register its renewal job.
+	@Test
+	void acquireTokenKeepsTheTokenWhenTheRenewalCannotBeScheduled() throws IOException {
+		AuthorizationData authorizationDataNew =
+			new AuthorizationData("newTokenData", TokenType.BEARER, "sessionData", 50);
+		refreshTokenScheduler.close();
+
+		try (MockedStatic<WebClientFactory> webClientFactoryMockedStatic = Mockito.mockStatic(WebClientFactory.class)) {
+			webClientFactoryMockedStatic.when(WebClientFactory::createWebClient).thenReturn(webClient);
+			acquireTokenResponseTestSuccessful();
+			extractAuthorizationDataTestSuccessful();
+
+			AuthorizationData authorizationData = uaaHttpTokenAcquirer.acquireToken();
+
+			Assertions.assertEquals(authorizationDataNew, authorizationData);
 		}
 	}
 
@@ -178,8 +171,8 @@ public class UAAHttpTokenAcquirerTest {
 	static class TestUAAHttpTokenAcquirer extends UAAHttpTokenAcquirer {
 
 		public TestUAAHttpTokenAcquirer(UAARestClientProperties clientConfiguration,
-			AuthorizationDataLocator<Page> authorizationDataLocator, TokenRefresher tokenRefresher) {
-			super(clientConfiguration, new AtomicAuthorizationDataStore(), authorizationDataLocator, tokenRefresher);
+			AuthorizationDataLocator<Page> authorizationDataLocator, TokenRefresher tokenRefresher, RefreshTokenScheduler refreshTokenScheduler) {
+			super(clientConfiguration, new AtomicAuthorizationDataStore(), authorizationDataLocator, tokenRefresher, refreshTokenScheduler);
 		}
 
 		@Override

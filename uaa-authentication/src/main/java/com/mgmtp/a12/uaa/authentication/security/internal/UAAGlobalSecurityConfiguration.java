@@ -1,34 +1,7 @@
-/*
- * SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
- *
- * Copyright (c) 2012-2026 mgm technology partners GmbH
- *
- * Dual License
- * ------------
- * This source file is part of the mgm A12 Platform and available under
- * a choice of two different licenses:
- *
- * 1. Open-Source License – EUPL v1.2
- *    You may redistribute and/or modify this file under the terms of the
- *    European Union Public License, version 1.2 - see https://eupl.eu/.
- *
- * 2. Commercial License
- *    Alternatively, you may obtain a commercial license from
- *    mgm technology partners GmbH, that permits use of this software
- *    under different terms (including support and maintenance services).
- *
- *    Please contact a12-license@mgm-tp.com for more information.
- *
- * You must select and comply with exactly one of the above license options.
- *
- * Warranty Disclaimer (applies to either option)
- * ----------------------------------------------
- * THIS SOFTWARE IS PROVIDED “AS IS” AND WITHOUT WARRANTY OF ANY KIND,
- * WHETHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
- * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
- * NON-INFRINGEMENT, EXCEPT WHERE SUCH DISCLAIMERS ARE HELD TO BE
- * LEGALLY INVALID. SEE THE RESPECTIVE LICENSE TEXT FOR DETAILS.
- */
+// SPDX-License-Identifier: EUPL-1.2 OR LicenseRef-commercial
+// Copyright (c) 2012-2026 mgm technology partners GmbH
+// See LICENSE file for details. For commercial licensing: a12-license@mgm-tp.com
+
 package com.mgmtp.a12.uaa.authentication.security.internal;
 
 import java.util.Arrays;
@@ -58,6 +31,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.mgmtp.a12.uaa.authentication.AuthenticationProperties;
+import com.mgmtp.a12.uaa.authentication.AuthenticationType;
 import com.mgmtp.a12.uaa.authentication.internal.LambdaUtils;
 import com.mgmtp.a12.uaa.authentication.log.internal.LoggingFilter;
 import com.mgmtp.a12.uaa.authentication.security.FilterRegistration;
@@ -70,6 +44,10 @@ import com.mgmtp.a12.uaa.authentication.security.login.internal.UAALoginEntryPoi
 public class UAAGlobalSecurityConfiguration {
 
 	static final Logger LOGGER = LoggerFactory.getLogger(UAAGlobalSecurityConfiguration.class.getCanonicalName() + ".UAA_Config");
+
+	// The metadata endpoint for OAuth discovery is served at the servlet root. The trailing "/**" also
+	// matches the bare endpoint and any resource-suffixed path, the same way the framework filter matches.
+	static final String PROTECTED_RESOURCE_METADATA_CONTEXT = "/.well-known/oauth-protected-resource/**";
 
 	@Inject
 	protected AuthenticationProperties authenticationProperties;
@@ -99,9 +77,7 @@ public class UAAGlobalSecurityConfiguration {
 		http.anonymous(anonymous -> anonymous.disable());
 
 		LOGGER.info("Configuring spring security with authentication: {}", StringUtils.join(authenticationProperties.getTypes(), ","));
-		List<String> securedContexts = new LinkedList<>(authenticationProperties.getSecuredContexts());
-		securedContexts.add(contextPath());
-		securedContexts.add(authenticationProperties.getContextPath() + "/uaa-authorization/**");
+		List<String> securedContexts = resolveSecuredContexts();
 		//Setting stateless to make sure no modes needs session
 		http.sessionManagement(management -> management.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
 		configureStandardFilters(http);
@@ -198,6 +174,25 @@ public class UAAGlobalSecurityConfiguration {
 	}
 
 	/**
+	 * Collects the paths whose requests enter this security chain: the configured secured contexts and the
+	 * UAA context path. When OAuth discovery is on, the protected-resource metadata endpoint is added too.
+	 * That endpoint is served at the servlet root, not under the UAA context path, so the context-path
+	 * matchers never reach it and the request would go unanswered (404) whenever the context path is not
+	 * "/". Adding it here lets the discovery filter serve it regardless of the context path. The filter
+	 * only exists when OAUTH2 is an authentication type, so the endpoint is added only then.
+	 */
+	List<String> resolveSecuredContexts() {
+		List<String> securedContexts = new LinkedList<>(authenticationProperties.getSecuredContexts());
+		securedContexts.add(contextPath());
+		securedContexts.add(authenticationProperties.getContextPath() + "/uaa-authorization/**");
+		if (authenticationProperties.getOauth2().getOauthDiscovery().isEnabled()
+			&& authenticationProperties.getTypes().contains(AuthenticationType.OAUTH2)) {
+			securedContexts.add(PROTECTED_RESOURCE_METADATA_CONTEXT);
+		}
+		return securedContexts;
+	}
+
+	/**
 	 * Selects the entry point for unauthenticated requests. When OAuth discovery is enabled the
 	 * response also carries the {@code resource_metadata} challenge, but keeps the existing
 	 * {@link UAALoginEntryPoint} status and body for every authentication type. Otherwise the plain
@@ -208,7 +203,18 @@ public class UAAGlobalSecurityConfiguration {
 		AuthenticationProperties.Oauth2Properties.OauthDiscovery discovery =
 			authenticationProperties.getOauth2().getOauthDiscovery();
 		if (discovery.isEnabled()) {
-			return new UAADiscoveryAuthenticationEntryPoint(unauthorizedCode, discovery.getRealm());
+			AuthenticationEntryPoint discoveryEntryPoint =
+				new UAADiscoveryAuthenticationEntryPoint(unauthorizedCode, discovery.getRealm());
+			if (CollectionUtils.isNotEmpty(discovery.getPaths())) {
+				// Discovery opted in for selected paths only: add the resource_metadata challenge on
+				// those paths, and keep the plain login response everywhere else.
+				return new PathSelectiveAuthenticationEntryPoint(
+					PathSelectiveAuthenticationEntryPoint.pathMatcher(
+						authenticationProperties.getContextPath(), discovery.getPaths()),
+					discoveryEntryPoint,
+					new UAALoginEntryPoint(unauthorizedCode));
+			}
+			return discoveryEntryPoint;
 		}
 		return new UAALoginEntryPoint(unauthorizedCode);
 	}
